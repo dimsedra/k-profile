@@ -26,7 +26,7 @@ Setiap gelar diawali dengan "The ...", memiliki kata benda inti (primary noun) y
 
 ### Lapisan 1: Spesialis Murni (1 Sumbu Aktif — 5 Tipe)
 - Vokal (V): **The Vocal Maestro** — *Master of vocal technique and tonal expression, anchoring the group's sonic identity.*
-- Rap (R): **The Wordsmith** — *Rhythm and flow architect, delivering intricate cadences and razor-sharp lyricism.*
+- Rap (R): **The Wordsmith** — *Rhythm and flow architect, delivering intricate cadences and razor-sharp diction.*
 - Dance (D): **The Dance Dynamo** — *Kinetic powerhouse with exceptional precision, athleticism, and choreographic execution.*
 - Stage Presence (S): **The Stage Commander** — *Natural live authority commanding audience focus, group formations, and stage gravity.*
 - Visual (Vis): **The Visual Muse** — *Striking aesthetic presence and camera magnetism, embodying the visual concept of the group.*

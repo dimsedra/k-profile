@@ -40,7 +40,7 @@ export const CATEGORIES: CategoryDef[] = [
     subs: [
       { key: "rap.flow", label: "Flow" },
       { key: "rap.speed", label: "Speed" },
-      { key: "rap.lyricism", label: "Lyricism" },
+      { key: "rap.diction", label: "Diction" },
       { key: "rap.delivery", label: "Delivery" },
     ],
   },
@@ -170,7 +170,7 @@ export interface EngineConfig {
 export const DEFAULT_CONFIG: EngineConfig = {
   subWeights: {
     vocal: { "vocal.technique": 30, "vocal.range": 20, "vocal.tone": 25, "vocal.stability": 25 },
-    rap: { "rap.flow": 30, "rap.speed": 15, "rap.lyricism": 25, "rap.delivery": 30 },
+    rap: { "rap.flow": 30, "rap.speed": 15, "rap.diction": 25, "rap.delivery": 30 },
     dance: { "dance.precision": 30, "dance.power": 25, "dance.flexibility": 15, "dance.musicality": 30 },
     stage: { "stage.charisma": 35, "stage.expression": 25, "stage.engagement": 20, "stage.energy": 20 },
     visual: { "visual.harmony": 30, "visual.aura": 30, "visual.styling": 15, "visual.camera": 25 },
@@ -246,7 +246,7 @@ export const ARCHETYPES: Record<string, ArchetypeDef> = {
   },
   "rap": {
     title: "The Wordsmith",
-    description: "Rhythm and flow architect, delivering intricate cadences and razor-sharp lyricism.",
+    description: "Rhythm and flow architect, delivering intricate cadences and razor-sharp diction.",
   },
   "dance": {
     title: "The Dance Dynamo",
