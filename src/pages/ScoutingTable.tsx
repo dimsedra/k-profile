@@ -53,6 +53,8 @@ function valueOf(row: Row, key: SortKey): string | number {
 
 const CATEGORIES_KEYS = ["vocal", "rap", "dance", "stage", "visual"] as const;
 
+const ROLE_OPTIONS = ROLES.map((r) => ({ value: r.id, label: r.label }));
+
 const ARCHETYPE_OPTIONS = Object.entries(ARCHETYPES)
   .map(([key, def]) => ({ value: key, label: def.title }))
   .sort((a, b) => a.label.localeCompare(b.label));
@@ -341,6 +343,18 @@ export function ScoutingTable() {
                   setFilters((f) => ({ ...f, archetypes: toggleIn(f.archetypes, key) }))
                 }
               />
+              <FilterSearchSelect
+                id="role-filter-suggest"
+                label="Roles held"
+                placeholder="Type to filter roles…"
+                emptyNoun="roles"
+                options={ROLE_OPTIONS}
+                selected={filters.roles}
+                maxSuggestions={ROLE_OPTIONS.length}
+                onToggle={(roleId) =>
+                  setFilters((f) => ({ ...f, roles: toggleIn(f.roles, roleId) }))
+                }
+              />
               <div className="flex items-center gap-2">
                 <span className="w-24 shrink-0 text-[13px] font-medium">OVR</span>
                 <input
@@ -427,24 +441,6 @@ export function ScoutingTable() {
                     >
                       {g}
                     </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-1.5 text-[13px] font-medium">Roles held</p>
-                <div className="max-h-36 space-y-1 overflow-auto">
-                  {ROLES.map((r) => (
-                    <label key={r.id} className="flex cursor-pointer items-center gap-2 text-[13px]">
-                      <input
-                        type="checkbox"
-                        checked={filters.roles.includes(r.id)}
-                        onChange={() => setFilters((f) => ({ ...f, roles: toggleIn(f.roles, r.id) }))}
-                        className="h-4 w-4"
-                      />
-                      <span className={filters.roles.includes(r.id) ? "font-medium" : "text-mist"}>
-                        {r.label}
-                      </span>
-                    </label>
                   ))}
                 </div>
               </div>
@@ -554,6 +550,7 @@ function FilterSearchSelect({
   options,
   selected,
   onToggle,
+  maxSuggestions = 8,
 }: {
   id: string;
   label: string;
@@ -562,6 +559,7 @@ function FilterSearchSelect({
   options: { value: string; label: string }[];
   selected: string[];
   onToggle: (value: string) => void;
+  maxSuggestions?: number;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -574,7 +572,7 @@ function FilterSearchSelect({
     : options
   )
     .filter((o) => !selected.includes(o.value))
-    .slice(0, 8);
+    .slice(0, maxSuggestions);
   const hi = matches.length > 0 ? highlight % matches.length : 0;
 
   const pick = (value: string) => {
