@@ -5,10 +5,10 @@ import { OvrBadge, Portrait, SearchInput, statTone } from "../components/ui";
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
-type Row = { idol: Idol; cats: Record<CategoryKey, number>; ovr: number };
+type Row = { idol: Idol; cats: Record<CategoryKey, number>; ovr: number; archetype: string };
 
 type SortKey =
-  | "name" | "group" | "gender" | "gen" | "role"
+  | "name" | "group" | "gender" | "gen" | "role" | "archetype"
   | "vocal" | "rap" | "dance" | "stage" | "visual"
   | "pop" | "ovr";
 
@@ -20,6 +20,7 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: "gender", label: "Gender" },
   { key: "gen", label: "Gen", numeric: true },
   { key: "role", label: "Primary Role" },
+  { key: "archetype", label: "Archetype" },
   { key: "vocal", label: "Vocal", numeric: true },
   { key: "rap", label: "Rap", numeric: true },
   { key: "dance", label: "Dance", numeric: true },
@@ -36,6 +37,7 @@ function valueOf(row: Row, key: SortKey): string | number {
     case "gender": return row.idol.gender;
     case "gen": return row.idol.generation;
     case "role": return roleLabel(row.idol.roles[0] ?? "");
+    case "archetype": return row.archetype.toLowerCase();
     case "vocal": case "rap": case "dance": case "stage": case "visual":
       return row.cats[key];
     case "pop": return row.idol.popularity;
@@ -179,7 +181,7 @@ export function ScoutingTable() {
     () =>
       idols.map((idol) => {
         const b = computeOvr(idol, config);
-        return { idol, cats: b.cats, ovr: b.ovr };
+        return { idol, cats: b.cats, ovr: b.ovr, archetype: b.archetype.title };
       }),
     [idols, config]
   );
@@ -424,10 +426,10 @@ export function ScoutingTable() {
 
       {/* Table */}
       <div className="mt-5 overflow-x-auto rounded-2xl border border-line bg-paper">
-        <table className="w-full min-w-[840px] border-collapse text-[12px] sm:min-w-[980px] sm:text-[14px]">
+        <table className="w-full min-w-[980px] border-collapse text-[12px] sm:min-w-[1120px] sm:text-[14px]">
           <thead>
             <tr className="border-b border-line">
-              <th className="sticky left-0 z-10 w-[52px] bg-paper px-2 py-2 sm:px-3 sm:py-2.5" aria-label="Portrait" />
+              <th className="sticky left-0 z-10 w-[52px] bg-paper px-2 py-2 sm:py-2.5" aria-label="Portrait" />
               {COLUMNS.map((col) => {
                 const idx = sorts.findIndex((s) => s.key === col.key);
                 const active = idx >= 0;
@@ -436,7 +438,7 @@ export function ScoutingTable() {
                   <th
                     key={col.key}
                     className={cn(
-                      "px-2 py-2 text-center sm:px-3 sm:py-2.5",
+                      "px-2 py-2 text-center sm:py-2.5",
                       stickyName &&
                         "sticky left-[52px] z-10 bg-paper shadow-[1px_0_0_var(--color-line)]"
                     )}
@@ -444,7 +446,7 @@ export function ScoutingTable() {
                     <button
                       onClick={(e) => toggleSort(col.key, e.shiftKey)}
                       className={cn(
-                        "inline-flex items-center gap-1 text-[12px] font-semibold sm:text-[13px]",
+                        "inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-semibold sm:text-[13px]",
                         active ? "text-punch" : "text-mist hover:text-ink"
                       )}
                     >
@@ -470,30 +472,31 @@ export function ScoutingTable() {
                 tabIndex={0}
                 className="group cursor-pointer border-b border-line/70 last:border-0 hover:bg-sleeve/70"
               >
-                <td className="sticky left-0 z-10 bg-paper px-2 py-1.5 group-hover:bg-sleeve sm:px-3 sm:py-2">
+                <td className="sticky left-0 z-10 bg-paper px-2 py-1.5 group-hover:bg-sleeve sm:py-2">
                   <div className="h-9 w-9 overflow-hidden rounded-lg">
                     <Portrait idol={row.idol} className="h-full w-full" />
                   </div>
                 </td>
-                <td className="sticky left-[52px] z-10 bg-paper px-2 py-1.5 text-center font-semibold shadow-[1px_0_0_var(--color-line)] group-hover:bg-sleeve sm:px-3 sm:py-2">{row.idol.stageName}</td>
-                <td className="px-2 py-1.5 text-center text-mist sm:px-3 sm:py-2">{row.idol.group}</td>
-                <td className="px-2 py-1.5 text-center text-mist sm:px-3 sm:py-2">{row.idol.gender}</td>
-                <td className="tnum px-2 py-1.5 text-center text-mist sm:px-3 sm:py-2">{row.idol.generation}</td>
-                <td className="px-2 py-1.5 text-center sm:px-3 sm:py-2">{roleLabel(row.idol.roles[0] ?? "")}</td>
+                <td className="sticky left-[52px] z-10 bg-paper px-2 py-1.5 text-center font-semibold shadow-[1px_0_0_var(--color-line)] group-hover:bg-sleeve sm:py-2">{row.idol.stageName}</td>
+                <td className="px-2 py-1.5 text-center text-mist sm:py-2">{row.idol.group}</td>
+                <td className="px-2 py-1.5 text-center text-mist sm:py-2">{row.idol.gender}</td>
+                <td className="tnum px-2 py-1.5 text-center text-mist sm:py-2">{row.idol.generation}</td>
+                <td className="px-2 py-1.5 text-center sm:py-2">{roleLabel(row.idol.roles[0] ?? "")}</td>
+                <td className="whitespace-nowrap px-2 py-1.5 text-center sm:py-2">{row.archetype}</td>
                 {(["vocal", "rap", "dance", "stage", "visual"] as const).map((k) => (
-                  <td key={k} className={cn("tnum px-2 py-1.5 text-center sm:px-3 sm:py-2", statTone(row.cats[k]))}>
+                  <td key={k} className={cn("tnum px-2 py-1.5 text-center sm:py-2", statTone(row.cats[k]))}>
                     {Math.round(row.cats[k])}
                   </td>
                 ))}
-                <td className={cn("tnum px-2 py-1.5 text-center sm:px-3 sm:py-2", statTone(row.idol.popularity))}>{row.idol.popularity}</td>
-                <td className="px-2 py-1.5 text-center sm:px-3 sm:py-2">
+                <td className={cn("tnum px-2 py-1.5 text-center sm:py-2", statTone(row.idol.popularity))}>{row.idol.popularity}</td>
+                <td className="px-2 py-1.5 text-center sm:py-2">
                   <OvrBadge ovr={row.ovr} size="sm" />
                 </td>
               </tr>
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={13} className="px-4 py-12 text-center text-mist">
+                <td colSpan={14} className="px-4 py-12 text-center text-mist">
                   No idols match these filters. Widen the filters or{" "}
                   <a href="#/add" className="font-semibold text-punch">add an idol</a>.
                 </td>
