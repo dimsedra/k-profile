@@ -375,7 +375,7 @@ export function ScoutingTable() {
               role="dialog"
               aria-modal="true"
               aria-label="Table filters"
-              className="max-h-[82vh] w-full max-w-md space-y-3.5 overflow-auto rounded-2xl border border-line bg-paper p-4 shadow-xl lg:absolute lg:right-0 lg:top-full lg:z-50 lg:mt-1.5 lg:max-h-[70vh] lg:w-80 lg:space-y-4 lg:rounded-xl lg:shadow-lg [&_input]:text-base [&_input]:lg:text-[13px] [&_select]:text-base [&_select]:lg:text-[13px]"
+              className="max-h-[82vh] w-full max-w-md space-y-3.5 overflow-auto rounded-2xl border border-line bg-paper p-4 shadow-xl lg:absolute lg:right-0 lg:top-full lg:z-50 lg:mt-1.5 lg:max-h-[70vh] lg:w-80 lg:space-y-4 lg:rounded-xl lg:shadow-lg [&_input]:text-base [&_input]:lg:text-[13px]"
             >
               <div className="flex items-center justify-between border-b border-line pb-2.5 lg:hidden">
                 <h2 className="font-display text-[15px] font-bold text-ink">Filters</h2>
@@ -483,25 +483,18 @@ export function ScoutingTable() {
                         key={idx}
                         className="grid grid-cols-[minmax(0,1fr)_auto_64px_28px] items-center gap-1.5 lg:grid-cols-[minmax(0,1fr)_auto_56px_28px]"
                       >
-                        <select
-                          aria-label={`Attribute filter ${idx + 1}`}
+                        <AttrSelect
+                          ariaLabel={`Attribute filter ${idx + 1}`}
                           value={rule.key}
-                          onChange={(e) =>
+                          onChange={(key) =>
                             setFilters((f) => ({
                               ...f,
                               attrFilters: f.attrFilters.map((r, i) =>
-                                i === idx ? { ...r, key: e.target.value } : r
+                                i === idx ? { ...r, key } : r
                               ),
                             }))
                           }
-                          className="w-full min-w-0 rounded-md border border-line bg-paper px-2 py-1 text-[13px]"
-                        >
-                          {ATTR_OPTIONS.map((opt) => (
-                            <option key={opt.key} value={opt.key}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                         <span className="text-[12px] font-semibold text-mist">≥</span>
                         <input
                           type="number"
@@ -824,6 +817,150 @@ function FilterSearchSelect({
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+function AttrSelect({
+  ariaLabel,
+  value,
+  onChange,
+}: {
+  ariaLabel: string;
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(() =>
+    Math.max(0, ATTR_OPTIONS.findIndex((o) => o.key === value))
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const selectedLabel = ATTR_OPTIONS.find((o) => o.key === value)?.label ?? value;
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    return () => document.removeEventListener("pointerdown", onPointer);
+  }, [open]);
+
+  const toggle = () => {
+    if (!open) setHighlight(Math.max(0, ATTR_OPTIONS.findIndex((o) => o.key === value)));
+    setOpen((o) => !o);
+  };
+
+  const pick = (key: string) => {
+    onChange(key);
+    setOpen(false);
+    btnRef.current?.focus();
+  };
+
+  return (
+    <div ref={rootRef} className="relative min-w-0">
+      <button
+        ref={btnRef}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (!open) {
+              setHighlight(Math.max(0, ATTR_OPTIONS.findIndex((o) => o.key === value)));
+              setOpen(true);
+            } else {
+              setHighlight((h) => (h + 1) % ATTR_OPTIONS.length);
+            }
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!open) {
+              setHighlight(Math.max(0, ATTR_OPTIONS.findIndex((o) => o.key === value)));
+              setOpen(true);
+            } else {
+              setHighlight((h) => (h - 1 + ATTR_OPTIONS.length) % ATTR_OPTIONS.length);
+            }
+          } else if (e.key === "Enter" && open) {
+            e.preventDefault();
+            pick(ATTR_OPTIONS[highlight].key);
+          } else if (e.key === "Escape" && open) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.nativeEvent.stopImmediatePropagation();
+            setOpen(false);
+          }
+        }}
+        className={cn(
+          "flex w-full min-w-0 items-center justify-between gap-1.5 rounded-md border bg-paper px-2 py-1 text-left text-[13px] text-ink",
+          open ? "border-punch" : "border-line hover:border-ink/30"
+        )}
+      >
+        <span className="truncate">{selectedLabel}</span>
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          className={cn("h-3.5 w-3.5 shrink-0 text-mist transition-transform", open && "rotate-180")}
+        >
+          <path
+            d="M4 6l4 4 4-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute inset-x-0 bottom-full z-20 mb-1 max-h-56 overflow-auto rounded-lg border border-line bg-paper py-1 shadow-lg"
+        >
+          {CATEGORIES.map((cat, catIdx) => (
+            <div key={cat.key} role="group" aria-label={cat.label}>
+              <p
+                className={cn(
+                  "px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-mist",
+                  catIdx === 0 ? "pt-1" : "pt-2.5"
+                )}
+              >
+                {cat.label}
+              </p>
+              {cat.subs.map((sub) => {
+                const flatIdx = ATTR_OPTIONS.findIndex((o) => o.key === sub.key);
+                const isSelected = sub.key === value;
+                const isHi = flatIdx === highlight;
+                return (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pick(sub.key);
+                    }}
+                    onMouseEnter={() => setHighlight(flatIdx)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px]",
+                      isHi ? "bg-sleeve" : "",
+                      isSelected ? "font-semibold text-punch" : isHi ? "text-ink" : "text-mist"
+                    )}
+                  >
+                    <span className="truncate">{sub.label}</span>
+                    {isSelected && <span className="shrink-0 text-[11px]">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
