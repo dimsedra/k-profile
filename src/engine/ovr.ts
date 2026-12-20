@@ -241,135 +241,135 @@ export interface ArchetypeResult {
 export const ARCHETYPES: Record<string, ArchetypeDef> = {
   // Lapisan 1: Spesialis Murni (1 Sumbu Aktif — 5 Tipe)
   "vocal": {
-    title: "The Vocal Maestro",
+    title: "Vocal Maestro",
     description: "Master of vocal technique and tonal expression, anchoring the group's sonic identity.",
   },
   "rap": {
-    title: "The Wordsmith",
+    title: "Wordsmith",
     description: "Rhythm and flow architect, delivering intricate cadences and razor-sharp diction.",
   },
   "dance": {
-    title: "The Dance Dynamo",
+    title: "Dance Dynamo",
     description: "Kinetic powerhouse with exceptional precision, athleticism, and choreographic execution.",
   },
   "stage": {
-    title: "The Stage Commander",
+    title: "Stage Commander",
     description: "Natural live authority commanding audience focus, group formations, and stage gravity.",
   },
   "visual": {
-    title: "The Visual Muse",
+    title: "Visual Muse",
     description: "Striking aesthetic presence and camera magnetism, embodying the visual concept of the group.",
   },
 
   // Lapisan 2: Dua Keahlian / Dual Focus (2 Sumbu Aktif — 10 Tipe)
   "vocal+rap": {
-    title: "The Melodic Rapper",
+    title: "Melodic Rapper",
     description: "Seamlessly blends melodic vocal delivery with fast, articulate rap verses.",
   },
   "vocal+dance": {
-    title: "The Stage Engine",
+    title: "Stage Engine",
     description: "High-stamina live motor executing demanding choreography while preserving vocal stability.",
   },
   "vocal+stage": {
-    title: "The Vocal Anchor",
+    title: "Vocal Anchor",
     description: "Commanding live vocalist who electrifies the stage with undeniable vocal charisma.",
   },
   "vocal+visual": {
-    title: "The Visual Siren",
+    title: "Visual Siren",
     description: "Enchanting vocal presence paired with irresistible camera charisma and visual elegance.",
   },
   "rap+dance": {
-    title: "The Rhythm Striker",
+    title: "Rhythm Striker",
     description: "Explosive performer driving high-tempo tracks through aggressive rap flows and sharp dance moves.",
   },
   "rap+stage": {
-    title: "The Stage Disruptor",
+    title: "Stage Disruptor",
     description: "Bold, unpredictable presence bringing ferocious energy and commanding the stage through rap.",
   },
   "rap+visual": {
-    title: "The Trendsetter",
+    title: "Trendsetter",
     description: "Distinctive stylist with sharp rap cadence, defining the visual and musical edge of the group.",
   },
   "dance+stage": {
-    title: "The Pacesetter",
+    title: "Pacesetter",
     description: "Charismatic lead dancer setting the choreographic standard and driving live energy.",
   },
   "dance+visual": {
-    title: "The Graceful Performer",
+    title: "Graceful Performer",
     description: "Mesmerizing dancer pairing fluid lines and precision with striking camera presence.",
   },
   "stage+visual": {
-    title: "The Centerpiece",
+    title: "Centerpiece",
     description: "Magnetic live presence that naturally draws every eye and anchors the stage aesthetic.",
   },
 
   // Lapisan 3: Tiga Keahlian / Triple Threat (3 Sumbu Aktif — 10 Tipe)
   "vocal+rap+dance": {
-    title: "The Powerhouse",
+    title: "Powerhouse",
     description: "Musical and physical triple threat executing complex vocals, verses, and choreography.",
   },
   "vocal+rap+stage": {
-    title: "The Frontline Virtuoso",
+    title: "Frontline Virtuoso",
     description: "Complete musical frontliner dominating live performances through vocal, rap, and stage control.",
   },
   "vocal+rap+visual": {
-    title: "The Melodic Icon",
+    title: "Melodic Icon",
     description: "Versatile vocal-rap artist with standout visual appeal and undeniable star aura.",
   },
   "vocal+dance+stage": {
-    title: "The Showstopper",
+    title: "Showstopper",
     description: "Electric live performer stealing the spotlight with powerhouse vocals and stage mastery.",
   },
   "vocal+dance+visual": {
-    title: "The Radiant Showman",
+    title: "Radiant Showman",
     description: "Classic all-around idol packaging polished vocals, graceful dance, and luminous visual appeal.",
   },
   "vocal+stage+visual": {
-    title: "The Headliner",
+    title: "Headliner",
     description: "Marquee artist captivating crowds with soaring vocals, stage charisma, and camera presence.",
   },
   "rap+dance+stage": {
-    title: "The Crowd Igniter",
+    title: "Crowd Igniter",
     description: "Fierce rhythm specialist firing up audiences with blistering flows, hard-hitting moves, and wild energy.",
   },
   "rap+dance+visual": {
-    title: "The Stage Maverick",
+    title: "Stage Maverick",
     description: "Free-spirited performer combining street dance, rhythmic rap delivery, and striking visual attitude.",
   },
   "rap+stage+visual": {
-    title: "The Frontman",
+    title: "Frontman",
     description: "Charismatic spokesperson and visual center driving the group's sonic and visual identity.",
   },
   "dance+stage+visual": {
-    title: "The Stage Sensation",
+    title: "Stage Sensation",
     description: "Visual and choreographic spectacle commanding center stage with dramatic flair.",
   },
 
   // Lapisan 4: Empat Keahlian / Quad Focus (4 Sumbu Aktif — 5 Tipe)
   "vocal+rap+dance+visual": {
-    title: "The Technical Prodigy",
+    title: "Technical Prodigy",
     description: "Gifted all-around talent mastering vocals, rap, dance, and visuals across every performance.",
   },
   "vocal+rap+dance+stage": {
-    title: "The Stage Vanguard",
+    title: "Stage Vanguard",
     description: "Formidable performance leader possessing complete technical command over music, dance, and stagecraft.",
   },
   "vocal+rap+stage+visual": {
-    title: "The Luminary",
+    title: "Luminary",
     description: "Radiant artist shining through expressive vocals, rap verses, visual aura, and stage poise.",
   },
   "vocal+dance+stage+visual": {
-    title: "The Protagonist",
+    title: "Protagonist",
     description: "The quintessential center idol commanding vocal lines, choreography, stage aura, and visual magnetism.",
   },
   "rap+dance+stage+visual": {
-    title: "The Trailblazer",
+    title: "Trailblazer",
     description: "Dynamic pioneer spearheading intense performances with rap precision, dance energy, and visual star power.",
   },
 
   // Lapisan 5: Sempurna / All Pillars (5 Sumbu Aktif — 1 Tipe)
   "vocal+rap+dance+stage+visual": {
-    title: "The All-Rounder",
+    title: "All-Rounder",
     description: "Unrivaled master excelling across every single pillar of idol craft.",
   },
 };

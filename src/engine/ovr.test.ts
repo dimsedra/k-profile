@@ -212,7 +212,7 @@ describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation",
     }
   });
 
-  test("all 31 archetype titles start with 'The ' and use unique primary nouns", () => {
+  test("all 31 archetype titles omit 'The ' prefix and use unique primary nouns", () => {
     const nouns = [
       "Maestro", "Wordsmith", "Dynamo", "Commander", "Muse",
       "Rapper", "Engine", "Anchor", "Siren", "Striker",
@@ -227,7 +227,7 @@ describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation",
     const titles = Object.values(ARCHETYPES).map((a) => a.title);
     assert.equal(titles.length, 31);
     for (const title of titles) {
-      assert.ok(title.startsWith("The "), `Expected "${title}" to start with "The "`);
+      assert.equal(title.startsWith("The "), false, `Expected "${title}" not to start with "The "`);
     }
 
     // Each noun should appear in exactly one archetype title
@@ -245,32 +245,32 @@ describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation",
     // 1-pillar (Vocal)
     const single = computeArchetype({ vocal: 90, rap: 50, dance: 50, stage: 50, visual: 50 });
     assert.equal(single.key, "vocal");
-    assert.equal(single.title, "The Vocal Maestro");
+    assert.equal(single.title, "Vocal Maestro");
     assert.equal(single.threshold, 70);
     assert.deepEqual(single.activeCategories, ["vocal"]);
 
     // 2-pillar (Vocal + Dance)
     const dual = computeArchetype({ vocal: 90, rap: 50, dance: 90, stage: 50, visual: 50 });
     assert.equal(dual.key, "vocal+dance");
-    assert.equal(dual.title, "The Stage Engine");
+    assert.equal(dual.title, "Stage Engine");
     assert.deepEqual(dual.activeCategories, ["vocal", "dance"]);
 
     // 3-pillar (Vocal + Rap + Stage)
     const triple = computeArchetype({ vocal: 85, rap: 85, dance: 50, stage: 85, visual: 50 });
     assert.equal(triple.key, "vocal+rap+stage");
-    assert.equal(triple.title, "The Frontline Virtuoso");
+    assert.equal(triple.title, "Frontline Virtuoso");
     assert.deepEqual(triple.activeCategories, ["vocal", "rap", "stage"]);
 
     // 4-pillar (Vocal + Dance + Stage + Visual - Protagonist)
     const quad = computeArchetype({ vocal: 92, rap: 50, dance: 90, stage: 88, visual: 95 });
     assert.equal(quad.key, "vocal+dance+stage+visual");
-    assert.equal(quad.title, "The Protagonist");
+    assert.equal(quad.title, "Protagonist");
     assert.deepEqual(quad.activeCategories, ["vocal", "dance", "stage", "visual"]);
 
     // 5-pillar uniform attributes (max === min)
     const uniform = computeArchetype({ vocal: 75, rap: 75, dance: 75, stage: 75, visual: 75 });
     assert.equal(uniform.key, "vocal+rap+dance+stage+visual");
-    assert.equal(uniform.title, "The All-Rounder");
+    assert.equal(uniform.title, "All-Rounder");
     assert.equal(uniform.threshold, 75);
     assert.equal(uniform.activeCategories.length, 5);
   });
@@ -297,7 +297,7 @@ describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation",
     const breakdown = computeOvr(idol, DEFAULT_CONFIG);
     assert.ok(breakdown.archetype);
     assert.equal(breakdown.archetype.key, "vocal+dance");
-    assert.equal(breakdown.archetype.title, "The Stage Engine");
+    assert.equal(breakdown.archetype.title, "Stage Engine");
   });
 
   test("computeArchetype fails fast on invalid or missing category values", () => {
