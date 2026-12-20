@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
-import { ARCHETYPES, computeOvr, roleLabel, ROLES, type CategoryKey, type Idol } from "../engine/ovr";
+import {
+  ARCHETYPES,
+  CATEGORIES,
+  computeOvr,
+  roleLabel,
+  ROLES,
+  type CategoryKey,
+  type Idol,
+} from "../engine/ovr";
 import { OvrBadge, Portrait, SearchInput, statTone } from "../components/ui";
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
@@ -59,6 +67,16 @@ const ARCHETYPE_OPTIONS = Object.entries(ARCHETYPES)
   .map(([key, def]) => ({ value: key, label: def.title }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
+const ATTR_OPTIONS = CATEGORIES.flatMap((c) =>
+  c.subs.map((s) => ({ key: s.key, label: `${c.label} · ${s.label}` }))
+);
+const ATTR_KEY_SET = new Set(ATTR_OPTIONS.map((a) => a.key));
+
+interface AttrFilterRule {
+  key: string;
+  min: number | null;
+}
+
 interface TableFilters {
   genders: ("Male" | "Female")[];
   generations: number[];
@@ -69,6 +87,7 @@ interface TableFilters {
   ovrMax: number | null;
   popMin: number | null;
   catMin: Record<CategoryKey, number | null>;
+  attrFilters: AttrFilterRule[];
   search: string;
 }
 
@@ -82,6 +101,7 @@ const EMPTY_FILTERS: TableFilters = {
   ovrMax: null,
   popMin: null,
   catMin: { vocal: null, rap: null, dance: null, stage: null, visual: null },
+  attrFilters: [],
   search: "",
 };
 
@@ -142,6 +162,17 @@ function sanitizeFilters(raw: unknown): TableFilters {
       stage: numOrNull(cat.stage),
       visual: numOrNull(cat.visual),
     },
+    attrFilters: Array.isArray(r.attrFilters)
+      ? r.attrFilters
+          .filter(
+            (item): item is { key: string; min?: unknown } =>
+              !!item &&
+              typeof item === "object" &&
+              typeof (item as { key?: unknown }).key === "string" &&
+              ATTR_KEY_SET.has((item as { key: string }).key)
+          )
+          .map((item) => ({ key: item.key, min: numOrNull(item.min) }))
+      : [],
     search: typeof r.search === "string" ? r.search : "",
   };
 }
@@ -192,6 +223,15 @@ export function ScoutingTable() {
     };
   }, [filterOpen]);
 
+  useEffect(() => {
+    if (!filterOpen || !window.matchMedia("(max-width: 1023px)").matches) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [filterOpen]);
+
   const rows = useMemo<Row[]>(
     () =>
       idols.map((idol) => {
@@ -233,6 +273,12 @@ export function ScoutingTable() {
       const m = filters.catMin[k];
       if (m !== null) out = out.filter((r) => Math.round(r.cats[k]) >= m);
     });
+    for (const rule of filters.attrFilters) {
+      if (rule.min !== null) {
+        const min = rule.min;
+        out = out.filter((r) => (r.idol.attrs[rule.key] ?? 50) >= min);
+      }
+    }
     return [...out].sort((a, b) => {
       for (const s of sorts) {
         const va = valueOf(a, s.key);
@@ -252,7 +298,8 @@ export function ScoutingTable() {
     (filters.groups.length > 0 ? 1 : 0) +
     (filters.ovrMin !== null || filters.ovrMax !== null ? 1 : 0) +
     (filters.popMin !== null ? 1 : 0) +
-    (Object.values(filters.catMin).some((v) => v !== null) ? 1 : 0);
+    (Object.values(filters.catMin).some((v) => v !== null) ? 1 : 0) +
+    (filters.attrFilters.some((r) => r.min !== null) ? 1 : 0);
 
   const toggleSort = (key: SortKey, additive: boolean) => {
     setSorts((prev) => {
@@ -319,10 +366,28 @@ export function ScoutingTable() {
           </button>
           {filterOpen && (
             <div
-              role="dialog"
-              aria-label="Table filters"
-              className="absolute right-0 top-full z-50 mt-1.5 max-h-[70vh] w-[min(20rem,calc(100vw-2rem))] space-y-2.5 overflow-auto rounded-xl border border-line bg-paper p-3 shadow-lg sm:w-80 sm:space-y-4 sm:p-4 [&_input]:text-base [&_input]:sm:text-[13px]"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setFilterOpen(false);
+              }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 lg:static lg:inset-auto lg:block lg:bg-transparent lg:p-0"
             >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Table filters"
+              className="max-h-[82vh] w-full max-w-md space-y-3.5 overflow-auto rounded-2xl border border-line bg-paper p-4 shadow-xl lg:absolute lg:right-0 lg:top-full lg:z-50 lg:mt-1.5 lg:max-h-[70vh] lg:w-80 lg:space-y-4 lg:rounded-xl lg:shadow-lg [&_input]:text-base [&_input]:lg:text-[13px] [&_select]:text-base [&_select]:lg:text-[13px]"
+            >
+              <div className="flex items-center justify-between border-b border-line pb-2.5 lg:hidden">
+                <h2 className="font-display text-[15px] font-bold text-ink">Filters</h2>
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen(false)}
+                  aria-label="Close filters"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-paper text-[14px] text-mist hover:text-ink"
+                >
+                  ✕
+                </button>
+              </div>
               <FilterSearchSelect
                 id="group-filter-suggest"
                 label="Groups"
@@ -406,6 +471,96 @@ export function ScoutingTable() {
                   ))}
                 </div>
               </div>
+              <div className="rounded-xl border border-line bg-sleeve/40 p-3">
+                <p className="mb-2 text-[13px] font-medium">Specific attributes</p>
+                {filters.attrFilters.length > 0 && (
+                  <div className="mb-2 space-y-1.5">
+                    {filters.attrFilters.map((rule, idx) => {
+                      const attrLabel =
+                        ATTR_OPTIONS.find((opt) => opt.key === rule.key)?.label ?? rule.key;
+                      return (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-[minmax(0,1fr)_auto_64px_28px] items-center gap-1.5 lg:grid-cols-[minmax(0,1fr)_auto_56px_28px]"
+                      >
+                        <select
+                          aria-label={`Attribute filter ${idx + 1}`}
+                          value={rule.key}
+                          onChange={(e) =>
+                            setFilters((f) => ({
+                              ...f,
+                              attrFilters: f.attrFilters.map((r, i) =>
+                                i === idx ? { ...r, key: e.target.value } : r
+                              ),
+                            }))
+                          }
+                          className="w-full min-w-0 rounded-md border border-line bg-paper px-2 py-1 text-[13px]"
+                        >
+                          {ATTR_OPTIONS.map((opt) => (
+                            <option key={opt.key} value={opt.key}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-[12px] font-semibold text-mist">≥</span>
+                        <input
+                          type="number"
+                          min={50}
+                          max={99}
+                          placeholder="—"
+                          aria-label={`Minimum value for ${attrLabel}`}
+                          value={rule.min ?? ""}
+                          onChange={(e) =>
+                            setFilters((f) => ({
+                              ...f,
+                              attrFilters: f.attrFilters.map((r, i) =>
+                                i === idx
+                                  ? {
+                                      ...r,
+                                      min: e.target.value === "" ? null : Number(e.target.value),
+                                    }
+                                  : r
+                              ),
+                            }))
+                          }
+                          className="w-full min-w-0 rounded-md border border-line bg-paper px-2 py-1 text-[13px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFilters((f) => ({
+                              ...f,
+                              attrFilters: f.attrFilters.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label={`Remove ${attrLabel} filter`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-paper text-[12px] text-mist hover:text-punch"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters((f) => {
+                      const used = new Set(f.attrFilters.map((r) => r.key));
+                      const next =
+                        ATTR_OPTIONS.find((a) => !used.has(a.key))?.key ?? ATTR_OPTIONS[0].key;
+                      return {
+                        ...f,
+                        attrFilters: [...f.attrFilters, { key: next, min: null }],
+                      };
+                    })
+                  }
+                  className="w-full rounded-md border border-dashed border-line bg-paper px-2.5 py-1.5 text-[12px] font-semibold text-mist hover:border-ink/40 hover:text-ink"
+                >
+                  + Add attribute filter
+                </button>
+              </div>
               <div>
                 <p className="mb-1.5 text-[13px] font-medium">Gender</p>
                 <div className="flex gap-1.5">
@@ -450,6 +605,7 @@ export function ScoutingTable() {
               >
                 Clear all
               </button>
+            </div>
             </div>
           )}
         </div>
