@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
-import { computeOvr, roleLabel, ROLES, type CategoryKey, type Idol } from "../engine/ovr";
+import { ARCHETYPES, computeOvr, roleLabel, ROLES, type CategoryKey, type Idol } from "../engine/ovr";
 import { OvrBadge, Portrait, SearchInput, statTone } from "../components/ui";
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
-type Row = { idol: Idol; cats: Record<CategoryKey, number>; ovr: number; archetype: string };
+type Row = {
+  idol: Idol;
+  cats: Record<CategoryKey, number>;
+  ovr: number;
+  archetype: string;
+  archetypeKey: string;
+};
 
 type SortKey =
   | "name" | "group" | "gender" | "gen" | "role" | "archetype"
@@ -47,10 +53,15 @@ function valueOf(row: Row, key: SortKey): string | number {
 
 const CATEGORIES_KEYS = ["vocal", "rap", "dance", "stage", "visual"] as const;
 
+const ARCHETYPE_OPTIONS = Object.entries(ARCHETYPES)
+  .map(([key, def]) => ({ value: key, label: def.title }))
+  .sort((a, b) => a.label.localeCompare(b.label));
+
 interface TableFilters {
   genders: ("Male" | "Female")[];
   generations: number[];
   roles: string[];
+  archetypes: string[];
   groups: string[];
   ovrMin: number | null;
   ovrMax: number | null;
@@ -63,6 +74,7 @@ const EMPTY_FILTERS: TableFilters = {
   genders: [],
   generations: [],
   roles: [],
+  archetypes: [],
   groups: [],
   ovrMin: null,
   ovrMax: null,
@@ -116,6 +128,7 @@ function sanitizeFilters(raw: unknown): TableFilters {
       ? r.generations.filter((g): g is number => [1, 2, 3, 4, 5].includes(g))
       : [],
     roles: strList(r.roles),
+    archetypes: strList(r.archetypes),
     groups: strList(r.groups),
     ovrMin: numOrNull(r.ovrMin),
     ovrMax: numOrNull(r.ovrMax),
@@ -181,7 +194,13 @@ export function ScoutingTable() {
     () =>
       idols.map((idol) => {
         const b = computeOvr(idol, config);
-        return { idol, cats: b.cats, ovr: b.ovr, archetype: b.archetype.title };
+        return {
+          idol,
+          cats: b.cats,
+          ovr: b.ovr,
+          archetype: b.archetype.title,
+          archetypeKey: b.archetype.key,
+        };
       }),
     [idols, config]
   );
@@ -201,6 +220,8 @@ export function ScoutingTable() {
       out = out.filter((r) => filters.generations.includes(r.idol.generation));
     if (filters.roles.length > 0)
       out = out.filter((r) => r.idol.roles.some((x) => filters.roles.includes(x)));
+    if (filters.archetypes.length > 0)
+      out = out.filter((r) => filters.archetypes.includes(r.archetypeKey));
     if (filters.groups.length > 0) out = out.filter((r) => filters.groups.includes(r.idol.group));
     if (filters.ovrMin !== null) out = out.filter((r) => r.ovr >= (filters.ovrMin as number));
     if (filters.ovrMax !== null) out = out.filter((r) => r.ovr <= (filters.ovrMax as number));
@@ -225,6 +246,7 @@ export function ScoutingTable() {
     (filters.genders.length > 0 ? 1 : 0) +
     (filters.generations.length > 0 ? 1 : 0) +
     (filters.roles.length > 0 ? 1 : 0) +
+    (filters.archetypes.length > 0 ? 1 : 0) +
     (filters.groups.length > 0 ? 1 : 0) +
     (filters.ovrMin !== null || filters.ovrMax !== null ? 1 : 0) +
     (filters.popMin !== null ? 1 : 0) +
@@ -299,10 +321,25 @@ export function ScoutingTable() {
               aria-label="Table filters"
               className="absolute right-0 top-full z-50 mt-1.5 max-h-[70vh] w-[min(20rem,calc(100vw-2rem))] space-y-2.5 overflow-auto rounded-xl border border-line bg-paper p-3 shadow-lg sm:w-80 sm:space-y-4 sm:p-4 [&_input]:text-base [&_input]:sm:text-[13px]"
             >
-              <FilterGroupSearch
-                options={groups.map((g) => g.name)}
+              <FilterSearchSelect
+                id="group-filter-suggest"
+                label="Groups"
+                placeholder="Type to filter groups…"
+                emptyNoun="groups"
+                options={groups.map((g) => ({ value: g.name, label: g.name }))}
                 selected={filters.groups}
                 onToggle={(name) => setFilters((f) => ({ ...f, groups: toggleIn(f.groups, name) }))}
+              />
+              <FilterSearchSelect
+                id="archetype-filter-suggest"
+                label="Archetype"
+                placeholder="Type to filter archetypes…"
+                emptyNoun="archetypes"
+                options={ARCHETYPE_OPTIONS}
+                selected={filters.archetypes}
+                onToggle={(key) =>
+                  setFilters((f) => ({ ...f, archetypes: toggleIn(f.archetypes, key) }))
+                }
               />
               <div className="flex items-center gap-2">
                 <span className="w-24 shrink-0 text-[13px] font-medium">OVR</span>
@@ -509,30 +546,39 @@ export function ScoutingTable() {
   );
 }
 
-function FilterGroupSearch({
+function FilterSearchSelect({
+  id,
+  label,
+  placeholder,
+  emptyNoun,
   options,
   selected,
   onToggle,
 }: {
-  options: string[];
+  id: string;
+  label: string;
+  placeholder: string;
+  emptyNoun: string;
+  options: { value: string; label: string }[];
   selected: string[];
-  onToggle: (name: string) => void;
+  onToggle: (value: string) => void;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
 
+  const labelByValue = new Map(options.map((o) => [o.value, o.label]));
   const query = q.trim().toLowerCase();
   const matches = (query
-    ? options.filter((o) => o.toLowerCase().includes(query))
+    ? options.filter((o) => o.label.toLowerCase().includes(query))
     : options
   )
-    .filter((o) => !selected.includes(o))
+    .filter((o) => !selected.includes(o.value))
     .slice(0, 8);
   const hi = matches.length > 0 ? highlight % matches.length : 0;
 
-  const pick = (name: string) => {
-    onToggle(name);
+  const pick = (value: string) => {
+    onToggle(value);
     setQ("");
     setHighlight(0);
     setOpen(true);
@@ -540,19 +586,22 @@ function FilterGroupSearch({
 
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-medium">Groups</p>
+      <p className="mb-1.5 text-[13px] font-medium">{label}</p>
       {selected.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-1">
-          {selected.map((name) => (
-            <button
-              key={name}
-              onClick={() => onToggle(name)}
-              aria-label={`Remove ${name} filter`}
-              className="rounded-md bg-ink px-2 py-0.5 text-[12px] font-medium text-white"
-            >
-              {name} ✕
-            </button>
-          ))}
+          {selected.map((value) => {
+            const text = labelByValue.get(value) ?? value;
+            return (
+              <button
+                key={value}
+                onClick={() => onToggle(value)}
+                aria-label={`Remove ${text} filter`}
+                className="rounded-md bg-ink px-2 py-0.5 text-[12px] font-medium text-white"
+              >
+                {text} ✕
+              </button>
+            );
+          })}
         </div>
       )}
       <div className="relative">
@@ -574,34 +623,34 @@ function FilterGroupSearch({
               setHighlight((h) => (h - 1 + matches.length) % matches.length);
             } else if (e.key === "Enter" && open && matches.length > 0) {
               e.preventDefault();
-              pick(matches[hi]);
+              pick(matches[hi].value);
             } else if (e.key === "Escape") {
               e.stopPropagation();
               setOpen(false);
             }
           }}
-          placeholder="Type to filter groups…"
-          aria-label="Type to filter groups"
+          placeholder={placeholder}
+          aria-label={`Type to filter ${emptyNoun}`}
           role="combobox"
           aria-expanded={open}
-          aria-controls="group-filter-suggest"
+          aria-controls={id}
           autoComplete="off"
           className="w-full rounded-md border border-line bg-paper px-2 py-1 text-[13px] placeholder:text-mist/60"
         />
         {open && (matches.length > 0 || query) && (
           <ul
-            id="group-filter-suggest"
+            id={id}
             role="listbox"
             className="absolute inset-x-0 top-full z-10 mt-1 max-h-44 overflow-auto rounded-lg border border-line bg-paper py-1 shadow-lg"
           >
-            {matches.map((name, i) => (
+            {matches.map((opt, i) => (
               <li
-                key={name}
+                key={opt.value}
                 role="option"
                 aria-selected={i === hi}
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  pick(name);
+                  pick(opt.value);
                 }}
                 onMouseEnter={() => setHighlight(i)}
                 className={
@@ -610,12 +659,12 @@ function FilterGroupSearch({
                     : "cursor-pointer px-3 py-1.5 text-[13px] text-mist"
                 }
               >
-                {name}
+                {opt.label}
               </li>
             ))}
             {matches.length === 0 && (
               <li className="px-3 py-2 text-[13px] text-mist">
-                No groups match “{q.trim()}”.
+                No {emptyNoun} match “{q.trim()}”.
               </li>
             )}
           </ul>
