@@ -55,6 +55,24 @@ describe("BP-OVR-001: Functional Role Pool & Role Scoring", () => {
     assert.equal(ARCHETYPES.rap.description.includes("lyricism"), false);
   });
 
+  test("Visual category uses Silhouette instead of Aura with matching default weights", () => {
+    const visual = CATEGORIES.find((c) => c.key === "visual");
+    assert.ok(visual);
+    assert.deepEqual(visual.subs, [
+      { key: "visual.harmony", label: "Facial harmony" },
+      { key: "visual.silhouette", label: "Silhouette" },
+      { key: "visual.styling", label: "Styling range" },
+      { key: "visual.camera", label: "Camera presence" },
+    ]);
+    assert.deepEqual(Object.keys(DEFAULT_CONFIG.subWeights.visual), [
+      "visual.harmony",
+      "visual.silhouette",
+      "visual.styling",
+      "visual.camera",
+    ]);
+    assert.equal(DEFAULT_CONFIG.subWeights.visual["visual.silhouette"], 30);
+  });
+
   test("roleScore computes weighted category scores accurately", () => {
     const cats: Record<CategoryKey, number> = {
       vocal: 90,
@@ -110,7 +128,7 @@ describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
       "rap.flow": 55, "rap.speed": 55, "rap.diction": 55, "rap.delivery": 55,
       "dance.precision": 70, "dance.power": 70, "dance.flexibility": 70, "dance.musicality": 70,
       "stage.charisma": 90, "stage.expression": 90, "stage.engagement": 90, "stage.energy": 90,
-      "visual.harmony": 95, "visual.aura": 95, "visual.styling": 95, "visual.camera": 95,
+      "visual.harmony": 95, "visual.silhouette": 95, "visual.styling": 95, "visual.camera": 95,
     };
     const idol = makeIdol(attrs);
     const breakdown = computeOvr(idol, DEFAULT_CONFIG);
@@ -134,7 +152,7 @@ describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
       "rap.flow": 80, "rap.speed": 80, "rap.diction": 80, "rap.delivery": 80,
       "dance.precision": 80, "dance.power": 80, "dance.flexibility": 80, "dance.musicality": 80,
       "stage.charisma": 80, "stage.expression": 80, "stage.engagement": 80, "stage.energy": 80,
-      "visual.harmony": 80, "visual.aura": 80, "visual.styling": 80, "visual.camera": 80,
+      "visual.harmony": 80, "visual.silhouette": 80, "visual.styling": 80, "visual.camera": 80,
     };
     const idol = makeIdol(attrs);
     const breakdown = computeOvr(idol, DEFAULT_CONFIG);
@@ -151,7 +169,7 @@ describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
       "rap.flow": 60, "rap.speed": 60, "rap.diction": 60, "rap.delivery": 60,
       "dance.precision": 75, "dance.power": 75, "dance.flexibility": 75, "dance.musicality": 75,
       "stage.charisma": 85, "stage.expression": 85, "stage.engagement": 85, "stage.energy": 85,
-      "visual.harmony": 94, "visual.aura": 93, "visual.styling": 92, "visual.camera": 95,
+      "visual.harmony": 94, "visual.silhouette": 93, "visual.styling": 92, "visual.camera": 95,
     };
 
     const idolA = makeIdol(attrs, ["leadVocal"]);
@@ -272,7 +290,7 @@ describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation",
         "rap.flow": 50, "rap.speed": 50, "rap.diction": 50, "rap.delivery": 50,
         "dance.precision": 95, "dance.power": 95, "dance.flexibility": 95, "dance.musicality": 95,
         "stage.charisma": 50, "stage.expression": 50, "stage.engagement": 50, "stage.energy": 50,
-        "visual.harmony": 50, "visual.aura": 50, "visual.styling": 50, "visual.camera": 50,
+        "visual.harmony": 50, "visual.silhouette": 50, "visual.styling": 50, "visual.camera": 50,
       },
       customFields: [],
     };

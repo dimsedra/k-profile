@@ -69,7 +69,7 @@ export const CATEGORIES: CategoryDef[] = [
     label: "Visual",
     subs: [
       { key: "visual.harmony", label: "Facial harmony" },
-      { key: "visual.aura", label: "Aura" },
+      { key: "visual.silhouette", label: "Silhouette" },
       { key: "visual.styling", label: "Styling range" },
       { key: "visual.camera", label: "Camera presence" },
     ],
@@ -173,7 +173,7 @@ export const DEFAULT_CONFIG: EngineConfig = {
     rap: { "rap.flow": 30, "rap.speed": 15, "rap.diction": 25, "rap.delivery": 30 },
     dance: { "dance.precision": 30, "dance.power": 25, "dance.flexibility": 15, "dance.musicality": 30 },
     stage: { "stage.charisma": 35, "stage.expression": 25, "stage.engagement": 20, "stage.energy": 20 },
-    visual: { "visual.harmony": 30, "visual.aura": 30, "visual.styling": 15, "visual.camera": 25 },
+    visual: { "visual.harmony": 30, "visual.silhouette": 30, "visual.styling": 15, "visual.camera": 25 },
   },
   roleMatrix: {
     mainVocal: { vocal: 55, rap: 5, dance: 10, stage: 20, visual: 10 },
