@@ -597,7 +597,7 @@ function MemberTable({ members, config }: { members: Idol[]; config: EngineConfi
                   {Math.round(row.cats[k])}
                 </td>
               ))}
-              <td className="tnum px-2 py-1.5 text-center sm:px-3 sm:py-2">{row.idol.popularity}</td>
+              <td className={cn("tnum px-2 py-1.5 text-center sm:px-3 sm:py-2", statTone(row.idol.popularity))}>{row.idol.popularity}</td>
               <td className="px-2 py-1.5 text-center sm:px-3 sm:py-2">
                 <OvrBadge ovr={row.ovr} size="sm" />
               </td>
