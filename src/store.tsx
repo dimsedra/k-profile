@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -253,7 +252,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<GroupEntry[]>([]);
   const [agencies, setAgencies] = useState<AgencyEntry[]>([]);
   const [session, setSession] = useState<Session | null>(null);
-  const byGroup = useRef(new Map<number, number[]>());
+  const [byGroup, setByGroup] = useState<Map<number, number[]>>(() => new Map());
 
   const refresh = useCallback(async () => {
     if (supabaseEnvMissing) return;
@@ -320,7 +319,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         list.push(r.id);
         membership.set(r.group_id, list);
       }
-      byGroup.current = membership;
+      setByGroup(membership);
       setIdols(
         ((idolsRes.data ?? []) as IdolRow[]).map((row) =>
           toIdol(
@@ -698,8 +697,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const groupMemberIds = useCallback(
-    (groupId: number): number[] => byGroup.current.get(groupId) ?? [],
-    []
+    (groupId: number): number[] => byGroup.get(groupId) ?? [],
+    [byGroup]
   );
 
   const addGroup = useCallback(
@@ -761,7 +760,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const groupStats = useCallback(
     (groupId: number) => {
-      const ids = new Set(byGroup.current.get(groupId) ?? []);
+      const ids = new Set(byGroup.get(groupId) ?? []);
       const members = idols.filter((i) => ids.has(i.id));
       if (members.length === 0) return null;
       const inputs: GroupMemberInput[] = members.map((m) => {
@@ -770,7 +769,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       return computeGroupStats(inputs, config.groupWeightMode);
     },
-    [idols, config]
+    [byGroup, idols, config]
   );
 
   const updateGroup = useCallback(
