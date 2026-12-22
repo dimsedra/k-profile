@@ -375,7 +375,7 @@ export function ScoutingTable() {
               role="dialog"
               aria-modal="true"
               aria-label="Table filters"
-              className="max-h-[82vh] w-full max-w-md space-y-3.5 overflow-auto rounded-2xl border border-line bg-paper p-4 shadow-xl lg:absolute lg:right-0 lg:top-full lg:z-50 lg:mt-1.5 lg:max-h-[70vh] lg:w-80 lg:space-y-4 lg:rounded-xl lg:shadow-lg [&_input]:text-base [&_input]:lg:text-[13px]"
+              className="thin-scroll max-h-[82vh] w-full max-w-md space-y-3.5 overflow-auto rounded-2xl border border-line bg-paper p-4 pb-5 shadow-xl lg:absolute lg:right-0 lg:top-full lg:z-50 lg:mt-1.5 lg:max-h-[78vh] lg:w-80 lg:space-y-4 lg:rounded-xl lg:shadow-lg [&_input]:text-base [&_input]:lg:text-[13px]"
             >
               <div className="flex items-center justify-between border-b border-line pb-2.5 lg:hidden">
                 <h2 className="font-display text-[15px] font-bold text-ink">Filters</h2>
@@ -616,13 +616,16 @@ export function ScoutingTable() {
                 const idx = sorts.findIndex((s) => s.key === col.key);
                 const active = idx >= 0;
                 const stickyName = col.key === "name";
+                const stickyOvr = col.key === "ovr";
                 return (
                   <th
                     key={col.key}
                     className={cn(
                       "px-2 py-2 text-center sm:py-2.5",
                       stickyName &&
-                        "sticky left-[52px] z-10 bg-paper shadow-[1px_0_0_var(--color-line)]"
+                        "sticky left-[52px] z-10 bg-paper shadow-[1px_0_0_var(--color-line)]",
+                      stickyOvr &&
+                        "sticky right-0 z-10 bg-paper shadow-[-1px_0_0_var(--color-line)] xl:shadow-none"
                     )}
                   >
                     <button
@@ -671,7 +674,7 @@ export function ScoutingTable() {
                   </td>
                 ))}
                 <td className={cn("tnum px-2 py-1.5 text-center sm:py-2", statTone(row.idol.popularity))}>{row.idol.popularity}</td>
-                <td className="px-2 py-1.5 text-center sm:py-2">
+                <td className="sticky right-0 z-10 bg-paper px-2 py-1.5 text-center shadow-[-1px_0_0_var(--color-line)] group-hover:bg-sleeve sm:py-2 xl:shadow-none">
                   <OvrBadge ovr={row.ovr} size="sm" />
                 </td>
               </tr>

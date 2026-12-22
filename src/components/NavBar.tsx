@@ -7,7 +7,7 @@ import { SearchBox } from "./SearchBox";
 const LINKS: { label: string; href: string; match: string[] }[] = [
   { label: "Home", href: "#/", match: ["home"] },
   { label: "Scouting Table", href: "#/table", match: ["table"] },
-  { label: "Photocards", href: "#/binder", match: ["binder", "idol", "group"] },
+  { label: "Photocards", href: "#/binder", match: ["binder"] },
   { label: "Compare", href: "#/compare", match: ["compare"] },
 ];
 

@@ -22,9 +22,9 @@ function Screen() {
     void refresh();
   }, [route, refresh]);
   return (
-    <div className="min-h-screen bg-sleeve text-ink">
+    <div className="flex min-h-screen flex-col bg-sleeve text-ink">
       <NavBar route={route} />
-      <main>
+      <main className="flex-1">
         {route.name === "home" && <Home />}
         {route.name === "table" && <ScoutingTable />}
         {route.name === "binder" && <Binder />}
@@ -39,8 +39,7 @@ function Screen() {
       </main>
       <footer className="mx-auto max-w-7xl px-4 pb-10 pt-16 sm:px-6">
         <p className="text-[12px] text-mist">
-          K-Profile — a scouting database for the idol age. All idols in the
-          sample database are fictional.
+          K-Profile — a scouting database for the idol age.
         </p>
       </footer>
     </div>

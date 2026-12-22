@@ -129,7 +129,7 @@ export function IdolDetail({ id }: { id: number }) {
 
         {/* Right pane — the numbers */}
         <div className="min-w-0">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <h1 className="font-display text-[29px] font-extrabold leading-none sm:text-5xl">
                 {idol.stageName}
@@ -138,14 +138,16 @@ export function IdolDetail({ id }: { id: number }) {
                 {subText}
               </p>
             </div>
-            <OvrBadge ovr={breakdown.ovr} size="lg" className="shrink-0 shadow-sm" />
+            <div className="flex shrink-0 items-center gap-3">
+              <button
+                onClick={() => navigate(`/compare/${idol.id}/`)}
+                className="rounded-lg border border-line bg-paper px-3.5 py-2 text-[13px] font-semibold text-mist transition-colors hover:border-ink/30 hover:text-ink"
+              >
+                Compare
+              </button>
+              <OvrBadge ovr={breakdown.ovr} size="lg" className="shadow-sm" />
+            </div>
           </div>
-          <button
-            onClick={() => navigate(`/compare/${idol.id}/`)}
-            className="mt-4 w-full rounded-lg border border-line bg-paper px-3 py-2 text-[14px] font-semibold text-mist hover:text-ink"
-          >
-            Compare this idol
-          </button>
 
           {/* How the rating is built + attribute pentagon */}
           <div className="mt-6 grid gap-4 xl:grid-cols-[260px_1fr]">
@@ -204,7 +206,8 @@ export function IdolDetail({ id }: { id: number }) {
                   {idol.popularity}
                 </span>
               </div>
-              <p className="text-[12px] leading-relaxed text-mist">
+              <StatBar label="Fandom score" value={idol.popularity} min={0} max={100} />
+              <p className="mt-4 text-[12px] leading-relaxed text-mist">
                 Popularity is measured in points from 0 to 100 and never dominates:
                 it drifts the overall rating by at most ±{config.driftMax} points.
               </p>

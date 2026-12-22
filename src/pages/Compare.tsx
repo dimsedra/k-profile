@@ -161,7 +161,7 @@ export function Compare({ a, b }: { a?: string; b?: string }) {
             <div className="mt-3 space-y-4">
               {CATEGORIES.map((c) => (
                 <div key={c.key} className="border-t border-line pt-3">
-                  <VersusRow label={c.label} a={breakA.cats[c.key]} b={breakB.cats[c.key]} decimals={1} strong />
+                  <VersusRow label={c.label} a={breakA.cats[c.key]} b={breakB.cats[c.key]} strong />
                   <div className="mt-2 space-y-2">
                     {c.subs.map((s) => (
                       <VersusRow
@@ -222,7 +222,9 @@ function deltaTone(d: number): string {
 }
 
 function VersusRow({ label, a, b, decimals = 0, strong = false }: { label: string; a: number; b: number; decimals?: number; strong?: boolean }) {
-  const d = a - b;
+  const dispA = decimals === 0 ? Math.round(a) : Number(a.toFixed(decimals));
+  const dispB = decimals === 0 ? Math.round(b) : Number(b.toFixed(decimals));
+  const d = dispA - dispB;
   const fmt = (v: number) => v.toFixed(decimals);
   const pct = (v: number) =>
     `${Math.max(2, Math.min(100, ((Math.round(v) - 40) / 59) * 100))}%`;
@@ -230,10 +232,10 @@ function VersusRow({ label, a, b, decimals = 0, strong = false }: { label: strin
                 <div className="grid min-h-10 grid-cols-[1fr_9rem_1fr] items-center gap-x-3 text-[14px] sm:grid-cols-[1fr_12rem_1fr]">
       <span className="flex min-w-0 items-center justify-end gap-2">
         <span className="hidden h-1.5 flex-1 rounded-full bg-line sm:block" aria-hidden>
-          <span className="ml-auto block h-full rounded-full bg-punch" style={{ width: pct(a) }} />
+          <span className="ml-auto block h-full rounded-full bg-punch" style={{ width: pct(dispA) }} />
         </span>
-        <span className={cn("tnum w-10 shrink-0 text-right font-semibold sm:w-14", strong ? "font-display text-base font-bold sm:text-xl" : "text-[15px] sm:text-lg", d > 0 && statTone(a))}>
-          {fmt(a)}
+        <span className={cn("tnum w-10 shrink-0 text-right font-semibold sm:w-14", strong ? "font-display text-base font-bold sm:text-xl" : "text-[15px] sm:text-lg", d > 0 && statTone(dispA))}>
+          {fmt(dispA)}
         </span>
       </span>
       <span className="flex min-w-0 flex-col items-center px-1">
@@ -245,11 +247,11 @@ function VersusRow({ label, a, b, decimals = 0, strong = false }: { label: strin
         </span>
       </span>
       <span className="flex min-w-0 items-center gap-2">
-        <span className={cn("tnum w-10 shrink-0 text-left font-semibold sm:w-14", strong ? "font-display text-base font-bold sm:text-xl" : "text-[15px] sm:text-lg", d < 0 && statTone(b))}>
-          {fmt(b)}
+        <span className={cn("tnum w-10 shrink-0 text-left font-semibold sm:w-14", strong ? "font-display text-base font-bold sm:text-xl" : "text-[15px] sm:text-lg", d < 0 && statTone(dispB))}>
+          {fmt(dispB)}
         </span>
         <span className="hidden h-1.5 flex-1 rounded-full bg-line sm:block" aria-hidden>
-          <span className="block h-full rounded-full bg-holo" style={{ width: pct(b) }} />
+          <span className="block h-full rounded-full bg-holo" style={{ width: pct(dispB) }} />
         </span>
       </span>
     </div>

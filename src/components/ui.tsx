@@ -109,7 +109,7 @@ export function PentagonChart({
 
   return (
     <svg
-      viewBox="-20 -20 260 260"
+      viewBox={valuesB ? "-30 -28 280 276" : "-20 -20 260 260"}
       width={size}
       height={size}
       role="img"
@@ -151,21 +151,40 @@ export function PentagonChart({
       )}
       {PENTA_ORDER.map((k, i) => {
         const [x, y] = polar(i, radiusOf(values[k]));
-        const [lx, ly] = polar(i, R + 18);
+        const [lx, ly] = polar(i, R + (valuesB ? 22 : 18));
         return (
           <g key={k}>
             <circle cx={x} cy={y} r="4.5" fill="var(--color-punch)" />
-            <text
-              x={lx}
-              y={ly}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fontSize="10"
-              fontWeight="700"
-              fill="var(--color-mist)"
-            >
-              {PENTA_SHORT[k]} {Math.round(values[k])}
-            </text>
+            {valuesB ? (
+              <text
+                x={lx}
+                y={ly}
+                textAnchor="middle"
+                fontSize="10"
+                fontWeight="700"
+              >
+                <tspan x={lx} dy="-3" fill="var(--color-mist)">
+                  {PENTA_SHORT[k]}
+                </tspan>
+                <tspan x={lx} dy="12">
+                  <tspan fill="var(--color-punch)">{Math.round(values[k])}</tspan>
+                  <tspan fill="var(--color-mist)"> / </tspan>
+                  <tspan fill="var(--color-holo)">{Math.round(valuesB[k])}</tspan>
+                </tspan>
+              </text>
+            ) : (
+              <text
+                x={lx}
+                y={ly}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize="10"
+                fontWeight="700"
+                fill="var(--color-mist)"
+              >
+                {PENTA_SHORT[k]} {Math.round(values[k])}
+              </text>
+            )}
           </g>
         );
       })}
@@ -192,7 +211,7 @@ export function OvrBadge({
   const tier = tierOf(ovr);
   const palette =
     tier === "holo"
-      ? "foil text-white"
+      ? "foil-badge text-white"
       : tier === "prism"
         ? "bg-punch text-white"
         : tier === "core"
@@ -375,10 +394,14 @@ export function StatBar({
   label,
   value,
   strong = false,
+  min = 40,
+  max = 99,
 }: {
   label: string;
   value: number;
   strong?: boolean;
+  min?: number;
+  max?: number;
 }) {
   const rounded = Math.round(value);
   const fill =
@@ -396,7 +419,7 @@ export function StatBar({
       <div className={cn("mt-1 rounded-full bg-line", strong ? "h-2" : "h-1.5")}>
         <div
           className={cn("h-full rounded-full", fill)}
-          style={{ width: `${Math.max(2, Math.min(100, ((rounded - 40) / 59) * 100))}%` }}
+          style={{ width: `${Math.max(2, Math.min(100, ((rounded - min) / (max - min)) * 100))}%` }}
         />
       </div>
     </div>
