@@ -476,11 +476,12 @@ export function GroupDetail({ id }: { id: number }) {
   );
 }
 
-type MemberSortKey = "name" | "role" | CategoryKey | "pop" | "ovr";
+type MemberSortKey = "name" | "role" | "archetype" | CategoryKey | "pop" | "ovr";
 
 const MEMBER_COLUMNS: { key: MemberSortKey; label: string; numeric?: boolean }[] = [
   { key: "name", label: "Stage Name" },
   { key: "role", label: "Primary Role" },
+  { key: "archetype", label: "Archetype" },
   { key: "vocal", label: "Vocal", numeric: true },
   { key: "rap", label: "Rap", numeric: true },
   { key: "dance", label: "Dance", numeric: true },
@@ -491,7 +492,7 @@ const MEMBER_COLUMNS: { key: MemberSortKey; label: string; numeric?: boolean }[]
 ];
 
 function memberValue(
-  row: { idol: Idol; cats: Record<CategoryKey, number>; ovr: number },
+  row: { idol: Idol; cats: Record<CategoryKey, number>; ovr: number; archetype: string },
   key: MemberSortKey
 ): string | number {
   switch (key) {
@@ -499,6 +500,8 @@ function memberValue(
       return row.idol.stageName.toLowerCase();
     case "role":
       return roleLabel(row.idol.roles[0] ?? "");
+    case "archetype":
+      return row.archetype.toLowerCase();
     case "pop":
       return row.idol.popularity;
     case "ovr":
@@ -515,7 +518,7 @@ function MemberTable({ members, config }: { members: Idol[]; config: EngineConfi
     () =>
       members.map((idol) => {
         const b = computeOvr(idol, config);
-        return { idol, cats: b.cats, ovr: b.ovr };
+        return { idol, cats: b.cats, ovr: b.ovr, archetype: b.archetype.title };
       }),
     [members, config]
   );
@@ -543,7 +546,7 @@ function MemberTable({ members, config }: { members: Idol[]; config: EngineConfi
 
   return (
     <div className="mt-8 overflow-x-auto rounded-2xl border border-line bg-paper">
-      <table className="w-full min-w-[650px] border-collapse text-[12px] sm:min-w-[760px] sm:text-[14px]">
+      <table className="w-full min-w-[780px] border-collapse text-[12px] sm:min-w-[900px] sm:text-[14px]">
         <thead>
           <tr className="border-b border-line">
             <th className="sticky left-0 z-10 w-[52px] bg-paper px-2 py-2 sm:px-3 sm:py-2.5" aria-label="Portrait" />
@@ -559,7 +562,7 @@ function MemberTable({ members, config }: { members: Idol[]; config: EngineConfi
                 <button
                   onClick={() => toggle(col.key)}
                   className={cn(
-                    "inline-flex items-center gap-1 text-[12px] font-semibold sm:text-[13px]",
+                    "inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-semibold sm:text-[13px]",
                     sort.key === col.key ? "text-punch" : "text-mist hover:text-ink"
                   )}
                 >
@@ -588,6 +591,7 @@ function MemberTable({ members, config }: { members: Idol[]; config: EngineConfi
               </td>
               <td className="sticky left-[52px] z-10 bg-paper px-2 py-1.5 text-center font-semibold shadow-[1px_0_0_var(--color-line)] group-hover:bg-sleeve sm:px-3 sm:py-2">{row.idol.stageName}</td>
               <td className="px-2 py-1.5 text-center sm:px-3 sm:py-2">{roleLabel(row.idol.roles[0] ?? "")}</td>
+              <td className="whitespace-nowrap px-2 py-1.5 text-center sm:px-3 sm:py-2">{row.archetype}</td>
               {(["vocal", "rap", "dance", "stage", "visual"] as const).map((k) => (
                 <td key={k} className={cn("tnum px-2 py-1.5 text-center sm:px-3 sm:py-2", statTone(row.cats[k]))}>
                   {Math.round(row.cats[k])}
