@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useStore } from "../store";
-import { CATEGORIES, computeOvr, ovrOf, roleLabel } from "../engine/ovr";
+import { CATEGORIES, computeOvr, roleLabel } from "../engine/ovr";
 import { OvrBadge, PhotoCard, Portrait, statTone } from "../components/ui";
 import { cn } from "../utils/cn";
 
@@ -10,8 +10,11 @@ export function Home() {
   const rated = useMemo(
     () =>
       idols
-        .map((idol) => ({ idol, ovr: ovrOf(idol, config) }))
-        .sort((a, b) => b.ovr - a.ovr),
+        .map((idol) => {
+          const b = computeOvr(idol, config);
+          return { idol, rawOvr: b.rawOvr, ovr: b.ovr };
+        })
+        .sort((a, b) => b.rawOvr - a.rawOvr || a.idol.id - b.idol.id),
     [idols, config]
   );
 
@@ -29,12 +32,14 @@ export function Home() {
   const soloists = idols.filter((i) => i.group === "Solo").length;
 
   const topGroup = useMemo(() => {
-    let best: { id: number; name: string; ovr: number; count: number } | null = null;
+    let best: { id: number; name: string; rawOvr: number; ovr: number; count: number } | null = null;
     for (const g of groupList) {
       const stats = groupStats(g.id);
       if (!stats) continue;
       const count = groupMemberIds(g.id).length;
-      if (!best || stats.ovr > best.ovr) best = { id: g.id, name: g.name, ovr: stats.ovr, count };
+      if (!best || stats.rawOvr > best.rawOvr) {
+        best = { id: g.id, name: g.name, rawOvr: stats.rawOvr, ovr: stats.ovr, count };
+      }
     }
     return best;
   }, [groupList, groupStats, groupMemberIds]);

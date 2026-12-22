@@ -196,6 +196,25 @@ describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
     const nanCfg = { ...DEFAULT_CONFIG, roleDecay: NaN };
     assert.throws(() => computeOvr(idol, nanCfg), /Invalid roleDecay in EngineConfig/);
   });
+
+  test("rawOvr preserves unrounded precision while ovr stays rounded and clamped", () => {
+    const low = { ...makeIdol({}), popularity: 52 };
+    const high = { ...makeIdol({}), popularity: 58 };
+    const lowRes = computeOvr(low, DEFAULT_CONFIG);
+    const highRes = computeOvr(high, DEFAULT_CONFIG);
+
+    assert.equal(lowRes.ovr, highRes.ovr);
+    assert.ok(highRes.rawOvr > lowRes.rawOvr);
+    assert.equal(lowRes.ovr, Math.round(lowRes.rawOvr));
+    assert.equal(highRes.ovr, Math.round(highRes.rawOvr));
+
+    const cappedAttrs = Object.fromEntries(
+      CATEGORIES.flatMap((c) => c.subs.map((s) => [s.key, 99]))
+    );
+    const capped = computeOvr({ ...makeIdol(cappedAttrs), popularity: 100 }, DEFAULT_CONFIG);
+    assert.equal(capped.rawOvr, 99);
+    assert.equal(capped.ovr, 99);
+  });
 });
 
 describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation", () => {

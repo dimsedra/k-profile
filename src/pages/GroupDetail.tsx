@@ -492,7 +492,7 @@ const MEMBER_COLUMNS: { key: MemberSortKey; label: string; numeric?: boolean }[]
 ];
 
 function memberValue(
-  row: { idol: Idol; cats: Record<CategoryKey, number>; ovr: number; archetype: string },
+  row: { idol: Idol; cats: Record<CategoryKey, number>; rawOvr: number; ovr: number; archetype: string },
   key: MemberSortKey
 ): string | number {
   switch (key) {
@@ -505,7 +505,7 @@ function memberValue(
     case "pop":
       return row.idol.popularity;
     case "ovr":
-      return row.ovr;
+      return row.rawOvr;
     default:
       return row.cats[key];
   }
@@ -518,7 +518,7 @@ function MemberTable({ members, config }: { members: Idol[]; config: EngineConfi
     () =>
       members.map((idol) => {
         const b = computeOvr(idol, config);
-        return { idol, cats: b.cats, ovr: b.ovr, archetype: b.archetype.title };
+        return { idol, cats: b.cats, rawOvr: b.rawOvr, ovr: b.ovr, archetype: b.archetype.title };
       }),
     [members, config]
   );

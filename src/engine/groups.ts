@@ -15,6 +15,7 @@ export interface GroupMemberInput {
 
 export interface GroupStats {
   cats: Record<CategoryKey, number>;
+  rawOvr: number;
   ovr: number;
   contributions: { memberId: number; weightPct: number }[];
 }
@@ -36,7 +37,8 @@ export function computeGroupStats(
   const cats = {} as Record<CategoryKey, number>;
   for (const k of CAT_KEYS)
     cats[k] = members.reduce((s, m, i) => s + m.cats[k] * weights[i], 0);
-  const ovr = Math.round(members.reduce((s, m, i) => s + m.ovr * weights[i], 0));
+  const rawOvr = members.reduce((s, m, i) => s + m.ovr * weights[i], 0);
+  const ovr = Math.round(rawOvr);
   // Largest remainder so displayed shares total exactly 100.
   const raws = weights.map((w) => w * 100);
   const floors = raws.map(Math.floor);
@@ -52,6 +54,7 @@ export function computeGroupStats(
   }
   return {
     cats,
+    rawOvr,
     ovr,
     contributions: members.map((m, i) => ({ memberId: m.id, weightPct: floors[i] })),
   };

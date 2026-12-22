@@ -413,6 +413,7 @@ export interface OvrBreakdown {
   roleScores: { roleId: string; score: number; weight: number }[];
   base: number;
   drift: number;
+  rawOvr: number;
   ovr: number;
   /** MBTI-style archetype trait computed from 5 parent categories */
   archetype: ArchetypeResult;
@@ -459,9 +460,10 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
 
   // Tier 3 — Popularity Drift
   const drift = ((idol.popularity - 50) / 50) * cfg.driftMax;
-  const ovr = Math.max(40, Math.min(99, Math.round(base + drift)));
+  const rawOvr = Math.max(40, Math.min(99, base + drift));
+  const ovr = Math.round(rawOvr);
 
-  return { cats, threshold, roleScores, base, drift, ovr, archetype };
+  return { cats, threshold, roleScores, base, drift, rawOvr, ovr, archetype };
 }
 
 export const ovrOf = (idol: Idol, cfg: EngineConfig) => computeOvr(idol, cfg).ovr;

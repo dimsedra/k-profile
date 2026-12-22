@@ -5,7 +5,7 @@ import { computeOvr, CATEGORIES, roleLabel, type CategoryKey, type Idol } from "
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
-type RatedIdol = { idol: Idol; cats: Record<CategoryKey, number>; ovr: number };
+type RatedIdol = { idol: Idol; cats: Record<CategoryKey, number>; rawOvr: number; ovr: number };
 
 interface QuickMatchup {
   key: string;
@@ -24,7 +24,7 @@ function buildQuickMatchups(rated: RatedIdol[]): QuickMatchup[] {
   if (rated.length < 2) return [];
   const out: QuickMatchup[] = [];
 
-  const byOvr = [...rated].sort((x, y) => y.ovr - x.ovr || x.idol.id - y.idol.id);
+  const byOvr = [...rated].sort((x, y) => y.rawOvr - x.rawOvr || x.idol.id - y.idol.id);
   out.push({
     key: "ovr",
     tag: "Top 1 vs Top 2 OVR",
@@ -41,10 +41,10 @@ function buildQuickMatchups(rated: RatedIdol[]): QuickMatchup[] {
     tag: string
   ) => {
     const rankA = [...rated].sort(
-      (x, y) => y.cats[catA] - x.cats[catA] || y.ovr - x.ovr || x.idol.id - y.idol.id
+      (x, y) => y.cats[catA] - x.cats[catA] || y.rawOvr - x.rawOvr || x.idol.id - y.idol.id
     );
     const rankB = [...rated].sort(
-      (x, y) => y.cats[catB] - x.cats[catB] || y.ovr - x.ovr || x.idol.id - y.idol.id
+      (x, y) => y.cats[catB] - x.cats[catB] || y.rawOvr - x.rawOvr || x.idol.id - y.idol.id
     );
     let pickA = rankA[0];
     let pickB = rankB[0];
@@ -80,7 +80,7 @@ export function Compare({ a, b }: { a?: string; b?: string }) {
     () =>
       idols.map((idol) => {
         const res = computeOvr(idol, config);
-        return { idol, cats: res.cats, ovr: res.ovr };
+        return { idol, cats: res.cats, rawOvr: res.rawOvr, ovr: res.ovr };
       }),
     [idols, config]
   );

@@ -16,6 +16,7 @@ import { cn } from "../utils/cn";
 type Row = {
   idol: Idol;
   cats: Record<CategoryKey, number>;
+  rawOvr: number;
   ovr: number;
   archetype: string;
   archetypeKey: string;
@@ -55,7 +56,7 @@ function valueOf(row: Row, key: SortKey): string | number {
     case "vocal": case "rap": case "dance": case "stage": case "visual":
       return row.cats[key];
     case "pop": return row.idol.popularity;
-    case "ovr": return row.ovr;
+    case "ovr": return row.rawOvr;
   }
 }
 
@@ -239,6 +240,7 @@ export function ScoutingTable() {
         return {
           idol,
           cats: b.cats,
+          rawOvr: b.rawOvr,
           ovr: b.ovr,
           archetype: b.archetype.title,
           archetypeKey: b.archetype.key,

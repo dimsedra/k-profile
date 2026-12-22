@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useStore } from "../store";
-import { ovrOf } from "../engine/ovr";
+import { computeOvr } from "../engine/ovr";
 import { PhotoCard, SearchInput } from "../components/ui";
 
 export function Binder() {
@@ -10,8 +10,11 @@ export function Binder() {
   const cards = useMemo(
     () =>
       idols
-        .map((idol) => ({ idol, ovr: ovrOf(idol, config) }))
-        .sort((a, b) => b.ovr - a.ovr),
+        .map((idol) => {
+          const b = computeOvr(idol, config);
+          return { idol, rawOvr: b.rawOvr, ovr: b.ovr };
+        })
+        .sort((a, b) => b.rawOvr - a.rawOvr || a.idol.id - b.idol.id),
     [idols, config]
   );
 
