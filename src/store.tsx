@@ -243,6 +243,22 @@ const StoreContext = createContext<Store | null>(null);
 
 const PHOTO_BUCKET = "idol-cards";
 
+const PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<{ data: T[]; error: { message: string } | null }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await fetchPage(from, from + PAGE_SIZE - 1);
+    if (error) return { data: rows, error };
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -260,15 +276,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const sb = getSupabase();
       const [idolsRes, rolesRes, attrsRes, defsRes, valuesRes, engineRes, groupsRes, agenciesRes] =
         await Promise.all([
-          sb.from("idols").select("*").order("id"),
-          sb.from("idol_roles").select("*").order("idol_id").order("position"),
-          sb.from("idol_attrs").select("*"),
+          fetchAllRows((from, to) =>
+            sb.from("idols").select("*").order("id").range(from, to)
+          ),
+          fetchAllRows((from, to) =>
+            sb.from("idol_roles").select("*").order("idol_id").order("position").range(from, to)
+          ),
+          fetchAllRows((from, to) =>
+            sb.from("idol_attrs").select("*").order("idol_id").order("attr_key").range(from, to)
+          ),
           sb
             .from("custom_field_defs")
             .select("*")
             .order("sort_order")
             .order("id"),
-          sb.from("idol_custom_values").select("*"),
+          fetchAllRows((from, to) =>
+            sb.from("idol_custom_values").select("*").order("idol_id").order("field_id").range(from, to)
+          ),
           sb.from("engine_config").select("*").eq("id", 1).maybeSingle(),
           sb.from("groups").select("*").order("name"),
           sb.from("agencies").select("id,name").order("name"),
