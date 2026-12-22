@@ -91,7 +91,7 @@ export function Home() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       {/* Hero — giant type left, fanned 3-card random hand right */}
-      <div className="flex flex-col items-start gap-10 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+      <div className="flex flex-col items-start gap-10 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
         <div className="max-w-xl">
           <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl sm:leading-[1.02]">
             Scout idols like athletes.
@@ -240,33 +240,33 @@ function HeroFan({
   }
 
   // Visual stacking order: cards[0] (highest) front-center, cards[1] left, cards[2] right.
-  // On wide monitors cards fan wider and sit over the max-w-7xl edge; hover slides side cards outward.
+  // Tighter cohesive fan aligned top-to-bottom with the hero headline and stats block.
   const slots = [
     {
       card: cards[1],
-      cls: "z-10 -translate-x-[44%] translate-y-3 -rotate-[9deg] scale-[0.88] sm:-translate-x-[52%] sm:translate-y-5 sm:-rotate-[11deg] sm:scale-[0.9] xl:-translate-x-[64%] xl:translate-y-4 xl:-rotate-[10deg] 2xl:-translate-x-[72%] hover:z-30 hover:translate-y-0 hover:scale-95 hover:-translate-x-[50%] sm:hover:-translate-x-[64%] xl:hover:-translate-x-[78%] 2xl:hover:-translate-x-[86%] hover:-rotate-[5deg] focus-within:z-30 focus-within:translate-y-0 focus-within:scale-95 shadow-xl shadow-ink/15",
+      cls: "z-10 -translate-x-[44%] translate-y-3 -rotate-[9deg] scale-[0.88] sm:-translate-x-[50%] sm:translate-y-4 sm:-rotate-[10deg] sm:scale-[0.9] xl:-translate-x-[56%] xl:translate-y-5 2xl:-translate-x-[58%] hover:z-30 hover:translate-y-0 hover:scale-95 hover:-translate-x-[50%] sm:hover:-translate-x-[62%] xl:hover:-translate-x-[72%] 2xl:hover:-translate-x-[74%] hover:-rotate-[5deg] focus-within:z-30 focus-within:translate-y-0 focus-within:scale-95 shadow-xl shadow-ink/15",
     },
     {
       card: cards[0],
-      cls: "z-20 -translate-y-2 hover:z-30 hover:-translate-y-5 hover:scale-[1.02] focus-within:z-30 focus-within:-translate-y-5 shadow-2xl shadow-ink/25",
+      cls: "z-20 hover:z-30 hover:-translate-y-3 hover:scale-[1.015] focus-within:z-30 focus-within:-translate-y-3 shadow-2xl shadow-ink/25",
     },
     ...(cards[2]
       ? [
           {
             card: cards[2],
-            cls: "z-0 translate-x-[44%] translate-y-3 rotate-[9deg] scale-[0.88] sm:translate-x-[52%] sm:translate-y-5 sm:rotate-[11deg] sm:scale-[0.9] xl:translate-x-[64%] xl:translate-y-4 xl:rotate-[10deg] 2xl:translate-x-[72%] hover:z-30 hover:translate-y-0 hover:scale-95 hover:translate-x-[50%] sm:hover:translate-x-[64%] xl:hover:translate-x-[78%] 2xl:hover:translate-x-[86%] hover:rotate-[5deg] focus-within:z-30 focus-within:translate-y-0 focus-within:scale-95 shadow-xl shadow-ink/15",
+            cls: "z-0 translate-x-[44%] translate-y-3 rotate-[9deg] scale-[0.88] sm:translate-x-[50%] sm:translate-y-4 sm:rotate-[10deg] sm:scale-[0.9] xl:translate-x-[56%] xl:translate-y-5 2xl:translate-x-[58%] hover:z-30 hover:translate-y-0 hover:scale-95 hover:translate-x-[50%] sm:hover:translate-x-[62%] xl:hover:translate-x-[72%] 2xl:hover:translate-x-[74%] hover:rotate-[5deg] focus-within:z-30 focus-within:translate-y-0 focus-within:scale-95 shadow-xl shadow-ink/15",
           },
         ]
       : []),
   ];
 
   return (
-    <div className="relative mx-auto flex h-[270px] w-full max-w-[350px] shrink-0 items-center justify-center sm:h-[370px] sm:max-w-[500px] lg:mx-0 lg:h-[400px] lg:max-w-[460px] xl:h-[410px] xl:max-w-[550px] 2xl:-mr-12 2xl:h-[430px] 2xl:max-w-[620px]">
+    <div className="relative mx-auto flex h-[240px] w-full max-w-[350px] shrink-0 items-start justify-center pt-1 sm:h-[340px] sm:max-w-[500px] lg:mx-0 lg:h-[395px] lg:max-w-[490px] xl:h-[420px] xl:max-w-[560px] 2xl:-mr-8 2xl:h-[430px] 2xl:max-w-[600px]">
       {slots.map(({ card, cls }) => (
         <div
           key={card.idol.id}
           className={cn(
-            "absolute w-[136px] origin-bottom rounded-[17px] transition-all duration-300 ease-out sm:w-[195px] lg:w-[185px] xl:w-[205px] 2xl:w-[225px]",
+            "absolute w-[136px] origin-bottom rounded-[17px] transition-all duration-300 ease-out sm:w-[195px] lg:w-[215px] xl:w-[240px] 2xl:w-[255px]",
             cls
           )}
         >
