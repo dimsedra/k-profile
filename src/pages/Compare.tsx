@@ -322,6 +322,11 @@ export function Compare({ a, b }: { a?: string; b?: string }) {
                   <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap px-1 text-center text-[13px] text-mist">Primary role</span>
                   <span className="truncate text-left font-medium">{roleLabel(idolB.roles[0] ?? "")}</span>
                 </div>
+                <div className="mt-2 grid min-h-10 grid-cols-[1fr_9rem_1fr] items-center gap-x-3 text-[14px] sm:grid-cols-[1fr_12rem_1fr]">
+                  <span className="truncate text-right font-medium">{breakA.archetype.title}</span>
+                  <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap px-1 text-center text-[13px] text-mist">Archetype</span>
+                  <span className="truncate text-left font-medium">{breakB.archetype.title}</span>
+                </div>
                 <div className="mt-2">
                   <VersusRow label="Popularity" a={idolA.popularity} b={idolB.popularity} />
                 </div>
