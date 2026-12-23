@@ -397,6 +397,7 @@ export function ScoutingTable() {
                 emptyNoun="groups"
                 options={groups.map((g) => ({ value: g.name, label: g.name }))}
                 selected={filters.groups}
+                maxSuggestions={groups.length}
                 onToggle={(name) => setFilters((f) => ({ ...f, groups: toggleIn(f.groups, name) }))}
               />
               <FilterSearchSelect
@@ -406,6 +407,7 @@ export function ScoutingTable() {
                 emptyNoun="archetypes"
                 options={ARCHETYPE_OPTIONS}
                 selected={filters.archetypes}
+                maxSuggestions={ARCHETYPE_OPTIONS.length}
                 onToggle={(key) =>
                   setFilters((f) => ({ ...f, archetypes: toggleIn(f.archetypes, key) }))
                 }
