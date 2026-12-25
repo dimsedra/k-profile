@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import {
   CATEGORIES,
+  DEFAULT_CONFIG,
   NON_SCORING_ROLES,
   ROLES,
   roleLabel,
@@ -12,7 +13,7 @@ import { cn } from "../utils/cn";
 
 export function Settings() {
   const {
-    config, setConfig, resetConfig,
+    idols, popularityContext, config, setConfig, resetConfig,
     fieldDefs, addFieldDef, deleteFieldDef, isAdmin,
   } = useStore();
   const [activeRole, setActiveRole] = useState(ROLES[0].id);
@@ -97,7 +98,12 @@ export function Settings() {
   const [blendDraft, setBlendDraft] = useState({
     cumulativeWeight: config.cumulativeWeight,
     calibrationOffset: config.calibrationOffset,
+    driftMax: config.driftMax,
   });
+  const lastNonZeroDriftRef = useRef(
+    config.driftMax > 0 ? config.driftMax : DEFAULT_CONFIG.driftMax
+  );
+  if (blendDraft.driftMax > 0) lastNonZeroDriftRef.current = blendDraft.driftMax;
   const blendDirtyRef = useRef(false);
   const blendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blendDraftRef = useRef(blendDraft);
@@ -115,16 +121,22 @@ export function Settings() {
       setBlendDraft({
         cumulativeWeight: config.cumulativeWeight,
         calibrationOffset: config.calibrationOffset,
+        driftMax: config.driftMax,
       });
     }
   }, [config]);
 
-  const persistBlend = (next: { cumulativeWeight: number; calibrationOffset: number }): Promise<void> => {
+  const persistBlend = (next: {
+    cumulativeWeight: number;
+    calibrationOffset: number;
+    driftMax: number;
+  }): Promise<void> => {
     const base = configRef.current;
     return setConfig({
       ...base,
       cumulativeWeight: next.cumulativeWeight,
       calibrationOffset: next.calibrationOffset,
+      driftMax: next.driftMax,
     }).then((msg) => {
       if (msg) {
         setSaveError(msg);
@@ -132,12 +144,15 @@ export function Settings() {
         setBlendDraft({
           cumulativeWeight: configRef.current.cumulativeWeight,
           calibrationOffset: configRef.current.calibrationOffset,
+          driftMax: configRef.current.driftMax,
         });
       }
     });
   };
 
-  const updateBlend = (patch: Partial<{ cumulativeWeight: number; calibrationOffset: number }>) => {
+  const updateBlend = (
+    patch: Partial<{ cumulativeWeight: number; calibrationOffset: number; driftMax: number }>
+  ) => {
     if (!guard()) return;
     const next = { ...blendDraftRef.current, ...patch };
     blendDraftRef.current = next;
@@ -559,24 +574,67 @@ export function Settings() {
       </h2>
       <div className="mt-4 max-w-md">
         <Panel>
-          <div className="flex items-baseline justify-between text-[13px]">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+            <div>
+              <label htmlFor="driftEnabled" className="text-[13px] font-semibold">
+                Enable popularity drift
+              </label>
+              <p className="text-[12px] text-mist">
+                Turn off to rate every idol on craft alone.
+              </p>
+            </div>
+            <button
+              id="driftEnabled"
+              type="button"
+              role="switch"
+              aria-checked={blendDraft.driftMax > 0}
+              disabled={!isAdmin}
+              onClick={() =>
+                updateBlend({
+                  driftMax: blendDraft.driftMax > 0 ? 0 : lastNonZeroDriftRef.current,
+                })
+              }
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                blendDraft.driftMax > 0 ? "bg-punch" : "bg-line"
+              )}
+            >
+              <span
+                className={cn(
+                  "inline-block h-4 w-4 rounded-full bg-paper shadow-sm transition-transform",
+                  blendDraft.driftMax > 0 ? "translate-x-6" : "translate-x-1"
+                )}
+              />
+            </button>
+          </div>
+
+          <div className="mt-3 flex items-baseline justify-between text-[13px]">
             <label htmlFor="drift" className="font-medium">Maximum drift</label>
-            <span className="tnum font-semibold">±{config.driftMax.toFixed(1)} pts</span>
+            <span className="tnum font-semibold">
+              {blendDraft.driftMax <= 0 ? "Off (0.0 pts)" : `±${blendDraft.driftMax.toFixed(1)} pts`}
+            </span>
           </div>
           <input
-            id="drift" type="range" min={0} max={4} step={0.5}
-            value={config.driftMax}
-            disabled={!isAdmin}
-            onChange={(e) => {
-              if (!guard()) return;
-              void setConfig({ ...config, driftMax: Number(e.target.value) })
-                .then((msg) => msg && setSaveError(msg));
-            }}
+            id="drift" type="range" min={0.5} max={4} step={0.5}
+            value={blendDraft.driftMax > 0 ? blendDraft.driftMax : lastNonZeroDriftRef.current}
+            disabled={!isAdmin || blendDraft.driftMax <= 0}
+            onChange={(e) => updateBlend({ driftMax: Number(e.target.value) })}
             className="mt-1 w-full disabled:opacity-40"
           />
           <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            Popularity of 50 pts is neutral. 100 pts adds the full bonus; 0 pts
-            subtracts it. Set to 0 to rate on craft alone.
+            {blendDraft.driftMax <= 0 ? (
+              "Popularity drift is disabled. Every idol is rated purely on craft."
+            ) : (
+              <>
+                Centered on the catalog&apos;s true median popularity (currently{" "}
+                <span className="tnum font-semibold text-ink">
+                  {popularityContext.median} pts
+                </span>{" "}
+                across {idols.length} idols). Idols above the median earn a bonus
+                up to +{blendDraft.driftMax.toFixed(1)} pts; idols below take a
+                penalty down to −{blendDraft.driftMax.toFixed(1)} pts.
+              </>
+            )}
           </p>
         </Panel>
       </div>

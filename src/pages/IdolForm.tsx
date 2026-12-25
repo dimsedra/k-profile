@@ -38,7 +38,7 @@ const blank = (): Idol => ({
 });
 
 export function IdolForm({ editId }: { editId?: number }) {
-  const { idols, config, fieldDefs, groups, agencies, isAdmin, ready, addIdol, updateIdol } = useStore();
+  const { idols, popularityContext, config, fieldDefs, groups, agencies, isAdmin, ready, addIdol, updateIdol } = useStore();
   const editing = editId !== undefined ? idols.find((i) => i.id === editId) : undefined;
 
   const [draft, setDraft] = useState<Idol>(() =>
@@ -63,7 +63,10 @@ export function IdolForm({ editId }: { editId?: number }) {
     }
   }, [ready, editing]);
 
-  const preview = useMemo(() => computeOvr(draft, config), [draft, config]);
+  const preview = useMemo(
+    () => computeOvr(draft, config, popularityContext),
+    [draft, config, popularityContext]
+  );
 
   const set = (patch: Partial<Idol>) => setDraft((d) => ({ ...d, ...patch }));
   const setAttr = (key: string, v: number) =>
@@ -444,7 +447,9 @@ export function IdolForm({ editId }: { editId?: number }) {
               aria-label="Popularity points" className="w-full"
             />
             <p className="mt-2 text-[12px] text-mist">
-              Drifts the overall rating by at most ±{config.driftMax} points. 50 is neutral.
+              {config.driftMax <= 0
+                ? "Popularity drift is disabled — OVR is rated on craft alone."
+                : `Drifts the overall rating by at most ±${config.driftMax} points around the catalog median (${popularityContext.median} pts).`}
             </p>
           </Panel>
 

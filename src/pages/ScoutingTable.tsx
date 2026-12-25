@@ -193,7 +193,7 @@ function loadPersisted(): { filters: TableFilters; sorts: SortSpec[] } | null {
 }
 
 export function ScoutingTable() {
-  const { idols, config, ready, groups } = useStore();
+  const { idols, popularityContext, config, ready, groups } = useStore();
   const [initial] = useState(loadPersisted);
   const [sorts, setSorts] = useState<SortSpec[]>(initial?.sorts ?? DEFAULT_SORTS);
   const [filters, setFilters] = useState<TableFilters>(initial?.filters ?? EMPTY_FILTERS);
@@ -236,7 +236,7 @@ export function ScoutingTable() {
   const rows = useMemo<Row[]>(
     () =>
       idols.map((idol) => {
-        const b = computeOvr(idol, config);
+        const b = computeOvr(idol, config, popularityContext);
         return {
           idol,
           cats: b.cats,
@@ -246,7 +246,7 @@ export function ScoutingTable() {
           archetypeKey: b.archetype.key,
         };
       }),
-    [idols, config]
+    [idols, config, popularityContext]
   );
 
   const visible = useMemo(() => {

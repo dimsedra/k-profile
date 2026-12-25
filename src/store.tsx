@@ -14,9 +14,11 @@ import {
   ROLES,
   SCORING_ROLES,
   computeOvr,
+  computePopularityContext,
   type CategoryKey,
   type EngineConfig,
   type Idol,
+  type PopularityContext,
 } from "./engine/ovr";
 import { computeGroupStats, type GroupMemberInput, type GroupStats } from "./engine/groups";
 import { getSupabase, supabaseEnvMissing, versionedPhotoUrl } from "./lib/supabase";
@@ -224,6 +226,7 @@ interface Store {
   envMissing: boolean;
   error: string | null;
   idols: Idol[];
+  popularityContext: PopularityContext;
   config: EngineConfig;
   fieldDefs: FieldDef[];
   groups: GroupEntry[];
@@ -802,18 +805,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refresh, resolveAgencyId]
   );
 
+  const popularityContext = useMemo(
+    () => computePopularityContext(idols),
+    [idols]
+  );
+
   const groupStats = useCallback(
     (groupId: number) => {
       const ids = new Set(byGroup.get(groupId) ?? []);
       const members = idols.filter((i) => ids.has(i.id));
       if (members.length === 0) return null;
       const inputs: GroupMemberInput[] = members.map((m) => {
-        const b = computeOvr(m, config);
+        const b = computeOvr(m, config, popularityContext);
         return { id: m.id, cats: b.cats, ovr: b.ovr, popularity: m.popularity };
       });
       return computeGroupStats(inputs, config.groupWeightMode);
     },
-    [byGroup, idols, config]
+    [byGroup, idols, config, popularityContext]
   );
 
   const updateGroup = useCallback(
@@ -878,6 +886,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       envMissing: supabaseEnvMissing,
       error,
       idols,
+      popularityContext,
       config,
       fieldDefs,
       groups,
@@ -904,6 +913,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       error,
       idols,
+      popularityContext,
       config,
       fieldDefs,
       groups,

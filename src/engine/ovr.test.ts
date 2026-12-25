@@ -7,6 +7,7 @@ import {
   ROLE_SYNERGY_TEMP,
   roleScore,
   computeOvr,
+  computePopularityContext,
   ARCHETYPES,
   computeArchetype,
   CATEGORIES,
@@ -265,6 +266,53 @@ describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
     const capped = computeOvr({ ...makeIdol(cappedAttrs), popularity: 100 }, DEFAULT_CONFIG);
     assert.equal(capped.rawOvr, 99);
     assert.equal(capped.ovr, 99);
+  });
+
+  test("popularity drift centers on true catalog median and disables cleanly when driftMax is 0", () => {
+    // Even count: [76, 84, 89, 97] -> median = (84 + 89) / 2 = 86.5, halfSpan = 10.5
+    const ctx = computePopularityContext([
+      { popularity: 97 },
+      { popularity: 76 },
+      { popularity: 89 },
+      { popularity: 84 },
+    ]);
+    assert.equal(ctx.median, 86.5);
+    assert.equal(ctx.halfSpan, 10.5);
+
+    const top = computeOvr({ ...makeIdol({}), popularity: 97 }, DEFAULT_CONFIG, ctx);
+    const low = computeOvr({ ...makeIdol({}), popularity: 76 }, DEFAULT_CONFIG, ctx);
+    const mid = computeOvr({ ...makeIdol({}), popularity: 86.5 }, DEFAULT_CONFIG, ctx);
+    assert.equal(top.drift, 2);
+    assert.equal(low.drift, -2);
+    assert.equal(mid.drift, 0);
+    assert.equal(top.popularityMedian, 86.5);
+
+    // Odd count: [70, 80, 95] -> true middle = 80 (not (95+70)/2 = 82.5), halfSpan = 15
+    const oddCtx = computePopularityContext([
+      { popularity: 95 },
+      { popularity: 70 },
+      { popularity: 80 },
+    ]);
+    assert.equal(oddCtx.median, 80);
+    assert.equal(oddCtx.halfSpan, 15);
+    assert.equal(computeOvr({ ...makeIdol({}), popularity: 80 }, DEFAULT_CONFIG, oddCtx).drift, 0);
+
+    // Clamps out-of-range draft popularity to ±driftMax
+    const draftHigh = computeOvr({ ...makeIdol({}), popularity: 100 }, DEFAULT_CONFIG, ctx);
+    assert.equal(draftHigh.drift, 2);
+
+    // Disabling drift (driftMax = 0) yields exact 0 drift regardless of popularity
+    const disabled = computeOvr(
+      { ...makeIdol({}), popularity: 97 },
+      { ...DEFAULT_CONFIG, driftMax: 0 },
+      ctx
+    );
+    assert.equal(disabled.drift, 0);
+
+    // Flat catalog (all same popularity) yields 0 drift without NaN
+    const flatCtx = computePopularityContext([{ popularity: 85 }, { popularity: 85 }]);
+    assert.equal(flatCtx.halfSpan, 0);
+    assert.equal(computeOvr({ ...makeIdol({}), popularity: 85 }, DEFAULT_CONFIG, flatCtx).drift, 0);
   });
 });
 

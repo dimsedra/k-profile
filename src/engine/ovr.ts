@@ -416,6 +416,30 @@ export function computeArchetype(cats: Record<CategoryKey, number>): ArchetypeRe
   };
 }
 
+export interface PopularityContext {
+  /** True median popularity across the catalog (neutral point: drift = 0) */
+  median: number;
+  /** Farthest distance from the median across the catalog: max(max - median, median - min) */
+  halfSpan: number;
+}
+
+/** Compute the catalog's true median popularity and symmetric outer span. */
+export function computePopularityContext(
+  idols: readonly Pick<Idol, "popularity">[]
+): PopularityContext {
+  if (idols.length === 0) {
+    return { median: 50, halfSpan: 50 };
+  }
+  const sorted = idols.map((i) => i.popularity).sort((a, b) => a - b);
+  const n = sorted.length;
+  const median =
+    n % 2 === 1
+      ? sorted[(n - 1) / 2]
+      : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  const halfSpan = Math.max(sorted[n - 1] - median, median - sorted[0]);
+  return { median, halfSpan };
+}
+
 export interface OvrBreakdown {
   cats: Record<CategoryKey, number>;
   /** Best role per unique family (5 families), ranked best-first with smooth synergy share */
@@ -429,6 +453,8 @@ export interface OvrBreakdown {
   /** Unweighted mean of the 5 parent category scores */
   cumulativeMean: number;
   base: number;
+  /** Median popularity used as the neutral point for drift */
+  popularityMedian: number;
   drift: number;
   rawOvr: number;
   ovr: number;
@@ -436,8 +462,12 @@ export interface OvrBreakdown {
   archetype: ArchetypeResult;
 }
 
-/** Full three-tier calculation: Role Synergy (LSE) + 5-Pillar Cumulative Mean + Popularity Drift */
-export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
+/** Full three-tier calculation: Role Synergy (LSE) + 5-Pillar Cumulative Mean + Median Popularity Drift */
+export function computeOvr(
+  idol: Idol,
+  cfg: EngineConfig,
+  popCtx?: PopularityContext
+): OvrBreakdown {
   if (!Number.isFinite(cfg.cumulativeWeight) || cfg.cumulativeWeight < 0 || cfg.cumulativeWeight > 1) {
     throw new Error("Invalid cumulativeWeight in EngineConfig");
   }
@@ -484,8 +514,15 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
     cfg.cumulativeWeight * cumulativeMean +
     cfg.calibrationOffset;
 
-  // Tier 3 — Popularity Drift
-  const drift = ((idol.popularity - 50) / 50) * cfg.driftMax;
+  // Tier 3 — Popularity Drift centered on catalog true median (0 when disabled or flat)
+  const ctx = popCtx ?? { median: 50, halfSpan: 50 };
+  const drift =
+    cfg.driftMax <= 0 || ctx.halfSpan <= 0
+      ? 0
+      : Math.max(
+          -cfg.driftMax,
+          Math.min(cfg.driftMax, ((idol.popularity - ctx.median) / ctx.halfSpan) * cfg.driftMax)
+        );
   const rawOvr = Math.max(40, Math.min(99, base + drift));
   const ovr = Math.round(rawOvr);
 
@@ -497,6 +534,7 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
     roleSynergyScore,
     cumulativeMean,
     base,
+    popularityMedian: ctx.median,
     drift,
     rawOvr,
     ovr,
@@ -504,7 +542,8 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
   };
 }
 
-export const ovrOf = (idol: Idol, cfg: EngineConfig) => computeOvr(idol, cfg).ovr;
+export const ovrOf = (idol: Idol, cfg: EngineConfig, popCtx: PopularityContext) =>
+  computeOvr(idol, cfg, popCtx).ovr;
 
 /** Photocard rarity tier by OVR — drives the foil treatment */
 export function tierOf(ovr: number): "holo" | "prism" | "core" | "rookie" {

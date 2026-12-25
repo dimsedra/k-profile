@@ -6,7 +6,7 @@ import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
 export function IdolDetail({ id }: { id: number }) {
-  const { idols, groups, config, deleteIdol, isAdmin, ready } = useStore();
+  const { idols, popularityContext, groups, config, deleteIdol, isAdmin, ready } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [breakdownOpen, setBreakdownOpen] = useState(false);
@@ -32,8 +32,8 @@ export function IdolDetail({ id }: { id: number }) {
 
   const idol = idols.find((i) => i.id === id);
   const breakdown = useMemo(
-    () => (idol ? computeOvr(idol, config) : null),
-    [idol, config]
+    () => (idol ? computeOvr(idol, config, popularityContext) : null),
+    [idol, config, popularityContext]
   );
 
   if (!ready) {
@@ -256,7 +256,11 @@ export function IdolDetail({ id }: { id: number }) {
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Popularity drift ({idol.popularity} pts)</span>
+                      <span className="text-mist">
+                        {config.driftMax <= 0
+                          ? "Popularity drift (off)"
+                          : `Popularity drift (${idol.popularity} vs med ${breakdown.popularityMedian})`}
+                      </span>
                       <span
                         className={cn(
                           "font-bold",
@@ -347,8 +351,9 @@ export function IdolDetail({ id }: { id: number }) {
               </div>
               <StatBar label="Fandom score" value={idol.popularity} min={0} max={100} />
               <p className="mt-4 text-[12px] leading-relaxed text-mist">
-                Popularity is measured in points from 0 to 100 and never dominates:
-                it drifts the overall rating by at most ±{config.driftMax} points.
+                {config.driftMax <= 0
+                  ? "Popularity drift is currently disabled — OVR is rated on craft alone."
+                  : `Popularity drift is centered on the catalog median (${breakdown.popularityMedian} pts) and adjusts the overall rating by at most ±${config.driftMax} points.`}
               </p>
             </Panel>
           </div>
