@@ -1,16 +1,21 @@
 /* ------------------------------------------------------------------ */
-/* K-Profile rating engine                                             */
-/* Tier 1  Atomic sub-attributes roll up into 5 parent categories.     */
-/* Tier 2  Role Synergy + Cumulative Breadth:                          */
-/*         Best role per unique family (5 families) combined via       */
-/*         smooth Log-Sum-Exp synergy (monotonic, no cliff, no         */
-/*         penalty for versatility), blended with the 5-pillar         */
-/*         cumulative average and a tunable calibration offset.        */
-/* Tier 3  Popularity Drift: a subtle modifier of at most ±driftMax.   */
+/* K-Profile Unified A&R Scouting Engine (RFC-001)                     */
+/*                                                                     */
+/* Layer 1  Pillar Display Scores: 80% weighted base + 20% signature   */
+/*          peak per category (monotonic, zero inflation on flat).     */
+/* Layer 2  10 Purified Signature Profiles (2 contrasting styles per   */
+/*          domain, 80-90% pure) -> 5 Domain Fit scores & Squad Tiers. */
+/* Layer 3  Zero-Offset A&R OVR: 35% PeakWeapon + 30% BestCraft +      */
+/*          20% StarAura + 15% LiveFloor + additive FlexBonus (>87).   */
+/* Layer 4  Fixed Popularity Anchor Drift (neutral 85, ±driftMax).     */
+/* Unified  Earned Build Archetypes (domain-calibrated gates, strictly */
+/*          monotonic), Natural Scouted Roles, & A&R Scouting Signals. */
 /* ------------------------------------------------------------------ */
 
 export type Gender = "Male" | "Female";
 export type CategoryKey = "vocal" | "rap" | "dance" | "stage" | "visual";
+export type RoleFamily = "vocal" | "rap" | "dance" | "visual" | "center";
+export type SquadTier = "main" | "lead" | "sub";
 
 export interface SubAttrDef {
   key: string;
@@ -78,21 +83,6 @@ export const CATEGORIES: CategoryDef[] = [
 
 export const ALL_SUB_KEYS = CATEGORIES.flatMap((c) => c.subs.map((s) => s.key));
 
-export type RoleFamily = "vocal" | "rap" | "dance" | "visual" | "center";
-
-export type ScoringRoleId =
-  | "mainVocal"
-  | "leadVocal"
-  | "subVocalist"
-  | "mainRapper"
-  | "leadRapper"
-  | "subRapper"
-  | "mainDancer"
-  | "leadDancer"
-  | "subDancer"
-  | "visual"
-  | "center";
-
 export interface RoleDef {
   id: string;
   label: string;
@@ -114,19 +104,122 @@ export const ROLES: RoleDef[] = [
   { id: "leader", label: "Leader", family: null },
 ];
 
-export const SCORING_ROLES = ROLES.filter(
-  (r): r is RoleDef & { id: ScoringRoleId; family: RoleFamily } => r.family !== null
-);
-
-/**
- * Tags that never enter the rating math. Leadership is not a skill
- * stereotype across the five categories, so the tag stays visible
- * everywhere (sheets, tables, filters) but is skipped by computeOvr.
- */
 export const NON_SCORING_ROLES = ["leader"];
 
 export const roleLabel = (id: string) =>
   ROLES.find((r) => r.id === id)?.label ?? id;
+
+/* --------------------- 10 Purified Signature Profiles --------------------- */
+
+export type SignatureProfileId =
+  | "vocalPowerhouse"
+  | "sonicSiren"
+  | "flowArchitect"
+  | "stageIgniter"
+  | "choreoDynamo"
+  | "grooveStylist"
+  | "fancamCenterpiece"
+  | "crowdCommander"
+  | "visualMuse"
+  | "conceptChameleon";
+
+export interface SignatureProfileDef {
+  id: SignatureProfileId;
+  label: string;
+  domain: CategoryKey;
+  description: string;
+  weights: Record<string, number>;
+}
+
+export const SIGNATURE_PROFILES: SignatureProfileDef[] = [
+  {
+    id: "vocalPowerhouse",
+    label: "Vocal Powerhouse",
+    domain: "vocal",
+    description: "Master of vocal technique, wide range, and live stability, anchoring climaxes and choruses.",
+    weights: { "vocal.technique": 35, "vocal.range": 30, "vocal.stability": 25, "stage.energy": 10 },
+  },
+  {
+    id: "sonicSiren",
+    label: "Sonic Siren",
+    domain: "vocal",
+    description: "Unmistakable tonal color and expressive phrasing that defines intros and killing parts.",
+    weights: { "vocal.tone": 40, "vocal.stability": 25, "vocal.technique": 20, "stage.expression": 15 },
+  },
+  {
+    id: "flowArchitect",
+    label: "Flow Architect",
+    domain: "rap",
+    description: "High-velocity technical rapper crafting intricate rhythmic pockets with razor-sharp diction.",
+    weights: { "rap.speed": 35, "rap.flow": 35, "rap.diction": 20, "rap.delivery": 10 },
+  },
+  {
+    id: "stageIgniter",
+    label: "Stage Igniter",
+    domain: "rap",
+    description: "Charismatic verse specialist driving momentum through biting delivery and stage attitude.",
+    weights: { "rap.delivery": 45, "rap.flow": 25, "rap.diction": 15, "stage.charisma": 15 },
+  },
+  {
+    id: "choreoDynamo",
+    label: "Choreo Dynamo",
+    domain: "dance",
+    description: "Explosive, hard-hitting dancer spearheading dance breaks with crisp precision and athletic power.",
+    weights: { "dance.power": 35, "dance.precision": 30, "dance.musicality": 20, "stage.energy": 15 },
+  },
+  {
+    id: "grooveStylist",
+    label: "Groove Stylist",
+    domain: "dance",
+    description: "Fluid, musical mover pairing effortless groove, flexibility, and captivating body lines.",
+    weights: { "dance.musicality": 35, "dance.flexibility": 30, "dance.precision": 25, "visual.silhouette": 10 },
+  },
+  {
+    id: "fancamCenterpiece",
+    label: "Fancam Centerpiece",
+    domain: "stage",
+    description: "Natural focal gravity commanding cameras with magnetic charisma and vivid facial acting.",
+    weights: { "stage.charisma": 35, "stage.expression": 35, "visual.camera": 20, "stage.energy": 10 },
+  },
+  {
+    id: "crowdCommander",
+    label: "Crowd Commander",
+    domain: "stage",
+    description: "Concert and festival general electrifying live audiences with boundless energy and command.",
+    weights: { "stage.engagement": 35, "stage.energy": 35, "stage.charisma": 20, "vocal.stability": 10 },
+  },
+  {
+    id: "visualMuse",
+    label: "Visual Muse",
+    domain: "visual",
+    description: "Classic aesthetic centerpiece uniting facial harmony, runway silhouette, and camera poise.",
+    weights: { "visual.harmony": 40, "visual.silhouette": 30, "visual.camera": 20, "stage.charisma": 10 },
+  },
+  {
+    id: "conceptChameleon",
+    label: "Concept Chameleon",
+    domain: "visual",
+    description: "Editorial shapeshifter digesting every comeback concept, styling direction, and lens mood.",
+    weights: { "visual.styling": 45, "visual.camera": 30, "visual.silhouette": 15, "stage.expression": 10 },
+  },
+];
+
+/** Domain-calibrated Main/Active thresholds reflecting real K-Pop catalog scales */
+export const DOMAIN_MAIN_GATES: Record<CategoryKey, number> = {
+  vocal: 86,
+  rap: 82,
+  dance: 86,
+  stage: 88,
+  visual: 88,
+};
+
+export const PILLAR_PEAK_EMPHASIS = 0.2;
+export const FLEX_THRESHOLD = 87;
+export const FLEX_COEFS = [0.08, 0.06, 0.04, 0.02] as const;
+export const FLEX_CAP = 2.5;
+export const CORE_STYLE_MIN = 82;
+
+/* ----------------------------- data types ----------------------------- */
 
 export interface CustomField {
   id: string;
@@ -145,10 +238,9 @@ export interface Idol {
   agency?: string;
   bio: string;
   photo?: string;
-  /** storage object path in the idol-cards bucket (Supabase-backed) */
   photoPath?: string;
   photoKind?: "image" | "video";
-  roles: string[]; // ranked, index 0 = primary
+  roles: string[]; // optional official agency billing; Leader is administrative
   attrs: Record<string, number>; // atomic key -> 50..99
   popularity: number; // 0..100 pts
   customFields: CustomField[];
@@ -157,24 +249,13 @@ export interface Idol {
 export interface EngineConfig {
   /** relative weights per atomic sub-attribute, grouped by category */
   subWeights: Record<CategoryKey, Record<string, number>>;
-  /** role archetype matrix: category emphasis per role (relative) */
-  roleMatrix: Record<string, Record<CategoryKey, number>>;
-  /** legacy geometric decay factor retained for DB compatibility */
-  roleDecay: number;
-  /** share of 5-pillar cumulative mean blended with role synergy (0–0.50) */
-  cumulativeWeight: number;
-  /** global calibration offset in OVR points (-2.0 to +2.0) */
-  calibrationOffset: number;
-  /** maximum OVR points popularity can drift, plus or minus (0 = disabled) */
+  /** maximum OVR points popularity can drift, plus or minus (0 = pure A&R scout mode) */
   driftMax: number;
-  /** neutral popularity point: fixed 50–90 (default 70), or null for catalog true median */
+  /** neutral popularity anchor: fixed 50..95 (default 85), or null for catalog true median */
   driftNeutral: number | null;
-  /** how members pull group combined stats: by popularity or equal */
+  /** how members pull group stage/visual stats: by popularity or equal */
   groupWeightMode: "popularity" | "equal";
 }
-
-/** Smooth temperature for Log-Sum-Exp role synergy across the 5 role families */
-export const ROLE_SYNERGY_TEMP = 1.2;
 
 export const DEFAULT_CONFIG: EngineConfig = {
   subWeights: {
@@ -184,99 +265,24 @@ export const DEFAULT_CONFIG: EngineConfig = {
     stage: { "stage.charisma": 35, "stage.expression": 25, "stage.engagement": 20, "stage.energy": 20 },
     visual: { "visual.harmony": 30, "visual.silhouette": 30, "visual.styling": 15, "visual.camera": 25 },
   },
-  roleMatrix: {
-    mainVocal: { vocal: 55, rap: 5, dance: 10, stage: 20, visual: 10 },
-    leadVocal: { vocal: 45, rap: 5, dance: 20, stage: 20, visual: 10 },
-    subVocalist: { vocal: 35, rap: 5, dance: 25, stage: 25, visual: 10 },
-    mainRapper: { vocal: 5, rap: 55, dance: 15, stage: 20, visual: 5 },
-    leadRapper: { vocal: 10, rap: 45, dance: 20, stage: 20, visual: 5 },
-    subRapper: { vocal: 10, rap: 35, dance: 25, stage: 25, visual: 5 },
-    mainDancer: { vocal: 10, rap: 5, dance: 55, stage: 20, visual: 10 },
-    leadDancer: { vocal: 15, rap: 5, dance: 45, stage: 20, visual: 15 },
-    subDancer: { vocal: 15, rap: 5, dance: 35, stage: 25, visual: 20 },
-    visual: { vocal: 10, rap: 5, dance: 10, stage: 25, visual: 50 },
-    center: { vocal: 10, rap: 5, dance: 20, stage: 35, visual: 30 },
-    leader: { vocal: 20, rap: 10, dance: 20, stage: 30, visual: 20 },
-  },
-  roleDecay: 0.5,
-  cumulativeWeight: 0.25,
-  calibrationOffset: 0.15,
-  driftMax: 2,
-  driftNeutral: 70,
+  driftMax: 1.5,
+  driftNeutral: 85,
   groupWeightMode: "popularity",
 };
 
-/* ----------------------------- math ------------------------------- */
-
-const weightedMean = (pairs: [number, number][]) => {
-  const total = pairs.reduce((s, [, w]) => s + w, 0);
-  if (total <= 0) return 0;
-  return pairs.reduce((s, [v, w]) => s + v * w, 0) / total;
-};
-
-/** Tier 1 — one parent category from its atomic sub-attributes */
-export function categoryScore(idol: Idol, cat: CategoryDef, cfg: EngineConfig): number {
-  const weights = cfg.subWeights[cat.key];
-  return weightedMean(cat.subs.map((s) => [idol.attrs[s.key] ?? 50, weights[s.key] ?? 1]));
-}
-
-export function categoryScores(idol: Idol, cfg: EngineConfig): Record<CategoryKey, number> {
-  const out = {} as Record<CategoryKey, number>;
-  for (const cat of CATEGORIES) out[cat.key] = categoryScore(idol, cat, cfg);
-  return out;
-}
-
-/** How well one role archetype fits this idol's category profile */
-export function roleScore(cats: Record<CategoryKey, number>, roleId: string, cfg: EngineConfig): number {
-  const row = cfg.roleMatrix[roleId];
-  if (!row) {
-    throw new Error(`Unknown or degenerate role in roleMatrix: ${roleId}`);
-  }
-  return weightedMean(
-    (Object.keys(row) as CategoryKey[]).map((k) => [cats[k], row[k]])
-  );
-}
+/* ----------------------- Earned Build Archetypes ----------------------- */
 
 export interface ArchetypeDef {
   title: string;
   description: string;
 }
 
-export interface ArchetypeResult {
-  key: string;
-  title: string;
-  description: string;
-  threshold: number;
-  activeCategories: CategoryKey[];
-}
-
-export const ARCHETYPES: Record<string, ArchetypeDef> = {
-  // Lapisan 1: Spesialis Murni (1 Sumbu Aktif — 5 Tipe)
-  "vocal": {
-    title: "Vocal Maestro",
-    description: "Master of vocal technique and tonal expression, anchoring the group's sonic identity.",
-  },
-  "rap": {
-    title: "Wordsmith",
-    description: "Rhythm and flow architect, delivering intricate cadences and razor-sharp diction.",
-  },
-  "dance": {
-    title: "Dance Dynamo",
-    description: "Kinetic powerhouse with exceptional precision, athleticism, and choreographic execution.",
-  },
-  "stage": {
-    title: "Stage Commander",
-    description: "Natural live authority commanding audience focus, group formations, and stage gravity.",
-  },
-  "visual": {
-    title: "Visual Muse",
-    description: "Striking aesthetic presence and camera magnetism, embodying the visual concept of the group.",
-  },
-
-  // Lapisan 2: Dua Keahlian / Dual Focus (2 Sumbu Aktif — 10 Tipe)
+/** 25 curated multi-domain stage personas (2–4 active domains) */
+export const MULTI_DOMAIN_ARCHETYPES: Record<string, ArchetypeDef> = {
+  // Dual Focus (10)
   "vocal+rap": {
     title: "Melodic Rapper",
-    description: "Seamlessly blends melodic vocal delivery with fast, articulate rap verses.",
+    description: "Seamlessly blends melodic vocal delivery with sharp, articulate rap verses.",
   },
   "vocal+dance": {
     title: "Stage Engine",
@@ -292,7 +298,7 @@ export const ARCHETYPES: Record<string, ArchetypeDef> = {
   },
   "rap+dance": {
     title: "Rhythm Striker",
-    description: "Explosive performer driving high-tempo tracks through aggressive rap flows and sharp dance moves.",
+    description: "Explosive performer driving high-tempo tracks through fierce rap flows and sharp dance moves.",
   },
   "rap+stage": {
     title: "Stage Disruptor",
@@ -315,7 +321,7 @@ export const ARCHETYPES: Record<string, ArchetypeDef> = {
     description: "Magnetic live presence that naturally draws every eye and anchors the stage aesthetic.",
   },
 
-  // Lapisan 3: Tiga Keahlian / Triple Threat (3 Sumbu Aktif — 10 Tipe)
+  // Triple Threat (10)
   "vocal+rap+dance": {
     title: "Powerhouse",
     description: "Musical and physical triple threat executing complex vocals, verses, and choreography.",
@@ -357,7 +363,7 @@ export const ARCHETYPES: Record<string, ArchetypeDef> = {
     description: "Visual and choreographic spectacle commanding center stage with dramatic flair.",
   },
 
-  // Lapisan 4: Empat Keahlian / Quad Focus (4 Sumbu Aktif — 5 Tipe)
+  // Quad Focus (5)
   "vocal+rap+dance+visual": {
     title: "Technical Prodigy",
     description: "Gifted all-around talent mastering vocals, rap, dance, and visuals across every performance.",
@@ -378,182 +384,380 @@ export const ARCHETYPES: Record<string, ArchetypeDef> = {
     title: "Trailblazer",
     description: "Dynamic pioneer spearheading intense performances with rap precision, dance energy, and visual star power.",
   },
-
-  // Lapisan 5: Sempurna / All Pillars (5 Sumbu Aktif — 1 Tipe)
-  "vocal+rap+dance+stage+visual": {
-    title: "All-Rounder",
-    description: "Unrivaled master excelling across every single pillar of idol craft.",
-  },
 };
 
-/** Compute 5-axis midrange archetype trait from rounded displayed category scores */
-export function computeArchetype(cats: Record<CategoryKey, number>): ArchetypeResult {
-  const catKeys = CATEGORIES.map((c) => c.key);
-  const rounded = {} as Record<CategoryKey, number>;
-  for (const k of catKeys) {
-    if (typeof cats[k] !== "number" || !Number.isFinite(cats[k])) {
-      throw new Error(`Invalid category score for archetype calculation: ${k}`);
-    }
-    rounded[k] = Math.round(cats[k]);
+export const HEXAGONAL_ACE_DEF: ArchetypeDef = {
+  title: "Hexagonal Ace",
+  description: "Rare generational unicorn excelling across all five idol domains at Holo caliber with no weak side.",
+};
+
+export const FIVE_TOOL_DEF: ArchetypeDef = {
+  title: "Five-Tool All-Rounder",
+  description: "Complete utility performer clearing Main-level standards in every single domain across the lineup.",
+};
+
+export interface ArchetypeResult {
+  key: string;
+  title: string;
+  subtitle: string | null;
+  description: string;
+  activeDomains: CategoryKey[];
+  tier: "hexagonal" | "fiveTool" | "multi" | "specialist" | "core" | "prospect";
+}
+
+/* ----------------------------- math ------------------------------- */
+
+const weightedMean = (pairs: [number, number][]) => {
+  const total = pairs.reduce((s, [, w]) => s + w, 0);
+  if (total <= 0) return 0;
+  return pairs.reduce((s, [v, w]) => s + v * w, 0) / total;
+};
+
+/** Layer 1 — parent category display score: 80% weighted base + 20% signature peak */
+export function categoryScore(idol: Idol, cat: CategoryDef, cfg: EngineConfig): number {
+  const weights = cfg.subWeights[cat.key];
+  const values = cat.subs.map((s) => idol.attrs[s.key] ?? 50);
+  const base = weightedMean(cat.subs.map((s, i) => [values[i], weights[s.key] ?? 1]));
+  const peak = Math.max(...values);
+  return (1 - PILLAR_PEAK_EMPHASIS) * base + PILLAR_PEAK_EMPHASIS * peak;
+}
+
+export function categoryScores(idol: Idol, cfg: EngineConfig): Record<CategoryKey, number> {
+  const out = {} as Record<CategoryKey, number>;
+  for (const cat of CATEGORIES) out[cat.key] = categoryScore(idol, cat, cfg);
+  return out;
+}
+
+export interface DomainFit {
+  domain: CategoryKey;
+  score: number;
+  profileId: SignatureProfileId;
+  profileLabel: string;
+  mainGate: number;
+  isActive: boolean;
+  tier: SquadTier | null;
+}
+
+export interface NaturalRole {
+  domain: CategoryKey;
+  tier: SquadTier;
+  label: string;
+  score: number;
+  profileId: SignatureProfileId;
+  profileLabel: string;
+}
+
+export interface ScoutingSignal {
+  id: "hiddenGem" | "liveIronclad" | "underutilized";
+  label: string;
+  detail: string;
+}
+
+const NATURAL_ROLE_LABELS: Record<CategoryKey, Record<SquadTier, string | null>> = {
+  vocal: { main: "Main Vocal", lead: "Lead Vocal", sub: "Sub Vocal" },
+  rap: { main: "Main Rapper", lead: "Lead Rapper", sub: "Sub Rapper" },
+  dance: { main: "Main Dancer", lead: "Lead Dancer", sub: "Sub Dancer" },
+  stage: { main: "Main Center", lead: "Center Line", sub: null },
+  visual: { main: "Main Visual", lead: "Visual Line", sub: null },
+};
+
+function domainSquadTier(domain: CategoryKey, roundedScore: number): SquadTier | null {
+  const main = DOMAIN_MAIN_GATES[domain];
+  if (roundedScore >= main) return "main";
+  if (roundedScore >= main - 6) return "lead";
+  if ((domain === "vocal" || domain === "rap" || domain === "dance") && roundedScore >= main - 10) {
+    return "sub";
   }
+  return null;
+}
 
-  const scores = catKeys.map((k) => rounded[k]);
-  const max = Math.max(...scores);
-  const min = Math.min(...scores);
-  const threshold = (max + min) / 2;
-
-  const activeCategories = catKeys.filter((k) => rounded[k] >= threshold);
-  const key = activeCategories.join("+");
-
-  const def = ARCHETYPES[key];
-  if (!def) {
-    throw new Error(`Unknown archetype key: ${key}`);
-  }
-
-  return {
-    key,
-    title: def.title,
-    description: def.description,
-    threshold,
-    activeCategories,
+function officialCoversDomain(roles: string[], domain: CategoryKey): boolean {
+  const map: Record<CategoryKey, string[]> = {
+    vocal: ["mainVocal", "leadVocal"],
+    rap: ["mainRapper", "leadRapper"],
+    dance: ["mainDancer", "leadDancer"],
+    stage: ["center"],
+    visual: ["visual"],
   };
+  return roles.some((r) => map[domain].includes(r));
 }
 
 export interface PopularityContext {
-  /** True median popularity across the catalog */
   median: number;
-  /** Farthest distance from the median across the catalog: max(max - median, median - min) */
   halfSpan: number;
 }
 
-/** Compute the catalog's true median popularity and symmetric outer span. */
 export function computePopularityContext(
   idols: readonly Pick<Idol, "popularity">[]
 ): PopularityContext {
-  if (idols.length === 0) {
-    return { median: 50, halfSpan: 50 };
-  }
+  if (idols.length === 0) return { median: 85, halfSpan: 15 };
   const sorted = idols.map((i) => i.popularity).sort((a, b) => a - b);
   const n = sorted.length;
   const median =
-    n % 2 === 1
-      ? sorted[(n - 1) / 2]
-      : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
   const halfSpan = Math.max(sorted[n - 1] - median, median - sorted[0]);
   return { median, halfSpan };
 }
 
 export interface OvrBreakdown {
   cats: Record<CategoryKey, number>;
-  /** Best role per unique family (5 families), ranked best-first with smooth synergy share */
-  roleScores: { roleId: string; score: number; weight: number }[];
-  /** Highest role score across the 5 families */
-  peakRoleScore: number;
-  /** Smooth Log-Sum-Exp versatility synergy added above peakRoleScore */
-  roleSynergy: number;
-  /** Combined role score: peakRoleScore + roleSynergy */
-  roleSynergyScore: number;
-  /** Unweighted mean of the 5 parent category scores */
-  cumulativeMean: number;
-  base: number;
-  /** Effective neutral popularity point used for drift (fixed 50–90 or live catalog median) */
+  profileScores: Record<SignatureProfileId, number>;
+  /** All 5 domains ranked best-first with winning signature profile & squad grade */
+  domainFits: DomainFit[];
+  /** Unordered lookup map of the 5 domain scores */
+  domains: Record<CategoryKey, number>;
+  /** Single highest-scoring signature profile across all 10 profiles */
+  topProfile: { id: SignatureProfileId; label: string; domain: CategoryKey; score: number };
+  /** Auto-scouted natural lineup roles (Main / Lead / Sub), sorted best-first */
+  naturalRoles: NaturalRole[];
+  peakWeapon: number;
+  bestCraft: number;
+  starAura: number;
+  liveFloor: number;
+  coreBase: number;
+  flexBonus: number;
+  scoutGrade: number;
   popularityNeutral: number;
   drift: number;
   rawOvr: number;
   ovr: number;
-  /** MBTI-style archetype trait computed from 5 rounded parent categories */
   archetype: ArchetypeResult;
+  signals: ScoutingSignal[];
 }
 
-/** Full three-tier calculation: Role Synergy (LSE) + 5-Pillar Cumulative Mean + Popularity Drift */
 export function computeOvr(
   idol: Idol,
   cfg: EngineConfig,
   popCtx?: PopularityContext
 ): OvrBreakdown {
-  if (!Number.isFinite(cfg.cumulativeWeight) || cfg.cumulativeWeight < 0 || cfg.cumulativeWeight > 1) {
-    throw new Error("Invalid cumulativeWeight in EngineConfig");
-  }
-  if (!Number.isFinite(cfg.calibrationOffset)) {
-    throw new Error("Invalid calibrationOffset in EngineConfig");
-  }
   if (
     cfg.driftNeutral !== null &&
-    (!Number.isFinite(cfg.driftNeutral) || cfg.driftNeutral < 50 || cfg.driftNeutral > 90)
+    (!Number.isFinite(cfg.driftNeutral) || cfg.driftNeutral < 50 || cfg.driftNeutral > 95)
   ) {
     throw new Error("Invalid driftNeutral in EngineConfig");
   }
-
-  const cats = categoryScores(idol, cfg);
-  const archetype = computeArchetype(cats);
-
-  // Tier 2a — Best role per unique family across all 11 functional roles
-  const allScored = SCORING_ROLES.map((r) => ({
-    id: r.id,
-    family: r.family,
-    score: roleScore(cats, r.id, cfg),
-  })).sort((a, b) => b.score - a.score);
-
-  const seenFamilies = new Set<RoleFamily>();
-  const familyBest: { id: string; score: number }[] = [];
-  for (const item of allScored) {
-    if (!seenFamilies.has(item.family)) {
-      seenFamilies.add(item.family);
-      familyBest.push({ id: item.id, score: item.score });
-    }
+  if (!Number.isFinite(cfg.driftMax) || cfg.driftMax < 0) {
+    throw new Error("Invalid driftMax in EngineConfig");
   }
 
-  const peakRoleScore = familyBest[0].score;
-  const expTerms = familyBest.map((r) => Math.exp((r.score - peakRoleScore) / ROLE_SYNERGY_TEMP));
-  const sumExp = expTerms.reduce((s, v) => s + v, 0);
-  const roleSynergy = ROLE_SYNERGY_TEMP * Math.log(sumExp);
-  const roleSynergyScore = peakRoleScore + roleSynergy;
+  // Layer 1 — 5 parent pillar scores for radar & tables
+  const cats = categoryScores(idol, cfg);
 
-  const roleScores = familyBest.map((r, i) => ({
-    roleId: r.id,
-    score: r.score,
-    weight: expTerms[i] / sumExp,
-  }));
+  // Layer 2 — 10 Purified Signature Profiles -> 5 Domain Fits
+  const profileScores = {} as Record<SignatureProfileId, number>;
+  for (const prof of SIGNATURE_PROFILES) {
+    let sum = 0;
+    let wtSum = 0;
+    for (const [k, wt] of Object.entries(prof.weights)) {
+      sum += (idol.attrs[k] ?? 50) * wt;
+      wtSum += wt;
+    }
+    profileScores[prof.id] = wtSum > 0 ? sum / wtSum : 50;
+  }
 
-  // Tier 2b — 5-pillar cumulative mean & calibrated blend
-  const catValues = CATEGORIES.map((c) => cats[c.key]);
-  const cumulativeMean = catValues.reduce((s, v) => s + v, 0) / catValues.length;
-  const base =
-    (1 - cfg.cumulativeWeight) * roleSynergyScore +
-    cfg.cumulativeWeight * cumulativeMean +
-    cfg.calibrationOffset;
+  const domains = {} as Record<CategoryKey, number>;
+  const domainFits: DomainFit[] = (["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).map(
+    (domain) => {
+      const candidates = SIGNATURE_PROFILES.filter((p) => p.domain === domain).sort(
+        (a, b) => profileScores[b.id] - profileScores[a.id]
+      );
+      const best = candidates[0];
+      const score = profileScores[best.id];
+      const rounded = Math.round(score);
+      const mainGate = DOMAIN_MAIN_GATES[domain];
+      domains[domain] = score;
+      return {
+        domain,
+        score,
+        profileId: best.id,
+        profileLabel: best.label,
+        mainGate,
+        isActive: rounded >= mainGate,
+        tier: domainSquadTier(domain, rounded),
+      };
+    }
+  );
+  domainFits.sort((a, b) => b.score - a.score);
 
-  // Tier 3 — Popularity Drift (fixed neutral 50–90 or catalog true median; 0 when disabled)
-  const ctx = popCtx ?? { median: 50, halfSpan: 50 };
+  const topFit = domainFits[0];
+  const topProfile = {
+    id: topFit.profileId,
+    label: topFit.profileLabel,
+    domain: topFit.domain,
+    score: topFit.score,
+  };
+
+  // Natural Scouted Roles (Main / Lead / Sub)
+  const naturalRoles: NaturalRole[] = [];
+  for (const fit of domainFits) {
+    if (!fit.tier) continue;
+    const label = NATURAL_ROLE_LABELS[fit.domain][fit.tier];
+    if (!label) continue;
+    naturalRoles.push({
+      domain: fit.domain,
+      tier: fit.tier,
+      label,
+      score: fit.score,
+      profileId: fit.profileId,
+      profileLabel: fit.profileLabel,
+    });
+  }
+
+  // Layer 3 — Zero-Offset Craft-First A&R OVR
+  const peakWeapon = domainFits[0].score;
+  const bestCraft = Math.max(domains.vocal, domains.rap, domains.dance);
+  const starAura = 0.55 * domains.stage + 0.45 * domains.visual;
+  const liveFloor =
+    0.5 * (idol.attrs["vocal.stability"] ?? 50) +
+    0.5 * (idol.attrs["dance.precision"] ?? 50);
+
+  const coreBase =
+    0.35 * peakWeapon + 0.30 * bestCraft + 0.20 * starAura + 0.15 * liveFloor;
+
+  let rawFlex = 0;
+  for (let i = 1; i < domainFits.length; i++) {
+    rawFlex += FLEX_COEFS[i - 1] * Math.max(0, domainFits[i].score - FLEX_THRESHOLD);
+  }
+  const flexBonus = Math.min(FLEX_CAP, rawFlex);
+  const scoutGrade = coreBase + flexBonus;
+
+  // Layer 4 — Fixed Popularity Anchor Drift (default neutral 85, span 15)
+  const ctx = popCtx ?? { median: 85, halfSpan: 15 };
   const popularityNeutral = cfg.driftNeutral === null ? ctx.median : cfg.driftNeutral;
-  const driftSpan = cfg.driftNeutral === null ? ctx.halfSpan : Math.max(100 - cfg.driftNeutral, 1);
+  const driftSpan =
+    cfg.driftNeutral === null ? ctx.halfSpan : Math.max(100 - cfg.driftNeutral, 1);
   const drift =
     cfg.driftMax <= 0 || driftSpan <= 0
       ? 0
       : Math.max(
           -cfg.driftMax,
-          Math.min(cfg.driftMax, ((idol.popularity - popularityNeutral) / driftSpan) * cfg.driftMax)
+          Math.min(
+            cfg.driftMax,
+            ((idol.popularity - popularityNeutral) / driftSpan) * cfg.driftMax
+          )
         );
-  const rawOvr = Math.max(40, Math.min(99, base + drift));
+
+  const rawOvr = Math.max(40, Math.min(99, scoutGrade + drift));
   const ovr = Math.round(rawOvr);
+
+  // Earned Build Archetype (strictly monotonic per-domain gates)
+  const activeDomains = (["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).filter(
+    (d) => Math.round(domains[d]) >= DOMAIN_MAIN_GATES[d]
+  );
+
+  let archetype: ArchetypeResult;
+  if (activeDomains.length === 5) {
+    if (ovr >= 90) {
+      archetype = {
+        key: "hexagonalAce",
+        title: HEXAGONAL_ACE_DEF.title,
+        subtitle: topProfile.label,
+        description: HEXAGONAL_ACE_DEF.description,
+        activeDomains,
+        tier: "hexagonal",
+      };
+    } else {
+      archetype = {
+        key: "fiveToolAllRounder",
+        title: FIVE_TOOL_DEF.title,
+        subtitle: topProfile.label,
+        description: FIVE_TOOL_DEF.description,
+        activeDomains,
+        tier: "fiveTool",
+      };
+    }
+  } else if (activeDomains.length === 0) {
+    const isCore = Math.round(topProfile.score) >= CORE_STYLE_MIN;
+    archetype = {
+      key: isCore ? `core:${topProfile.id}` : `prospect:${topProfile.id}`,
+      title: isCore ? `Core ${topProfile.label}` : `Prospect · ${topProfile.label}`,
+      subtitle: null,
+      description: isCore
+        ? `Reliable lineup contributor leaning toward a ${topProfile.label.toLowerCase()} profile across performances.`
+        : `Developing talent showing early upside as a ${topProfile.label.toLowerCase()} prospect.`,
+      activeDomains,
+      tier: isCore ? "core" : "prospect",
+    };
+  } else if (activeDomains.length === 1) {
+    const activeFit = domainFits.find((f) => f.domain === activeDomains[0])!;
+    const profDef = SIGNATURE_PROFILES.find((p) => p.id === activeFit.profileId)!;
+    archetype = {
+      key: `spec:${profDef.id}`,
+      title: profDef.label,
+      subtitle: null,
+      description: profDef.description,
+      activeDomains,
+      tier: "specialist",
+    };
+  } else {
+    const comboKey = activeDomains.join("+");
+    const def = MULTI_DOMAIN_ARCHETYPES[comboKey];
+    if (!def) throw new Error(`Unknown multi-domain archetype key: ${comboKey}`);
+    archetype = {
+      key: comboKey,
+      title: def.title,
+      subtitle: topProfile.label,
+      description: def.description,
+      activeDomains,
+      tier: "multi",
+    };
+  }
+
+  // Organic A&R Scouting Signals
+  const signals: ScoutingSignal[] = [];
+  if (scoutGrade >= 85 && scoutGrade - idol.popularity >= 6) {
+    signals.push({
+      id: "hiddenGem",
+      label: "Hidden Gem",
+      detail: `Scout grade ${scoutGrade.toFixed(1)} outpaces popularity (${idol.popularity} pts) by +${(scoutGrade - idol.popularity).toFixed(1)}.`,
+    });
+  }
+  if ((idol.attrs["vocal.stability"] ?? 50) >= 88 && (idol.attrs["dance.precision"] ?? 50) >= 86) {
+    signals.push({
+      id: "liveIronclad",
+      label: "Live Ironclad",
+      detail: `Elite concert reliability (${idol.attrs["vocal.stability"]} live stability · ${idol.attrs["dance.precision"]} precision).`,
+    });
+  }
+  const nonLeaderOfficial = idol.roles.filter((r) => !NON_SCORING_ROLES.includes(r));
+  if (nonLeaderOfficial.length > 0) {
+    const missedMains = domainFits.filter(
+      (f) => f.tier === "main" && !officialCoversDomain(nonLeaderOfficial, f.domain)
+    );
+    if (missedMains.length > 0) {
+      const topMissed = missedMains[0];
+      signals.push({
+        id: "underutilized",
+        label: "Underutilized Talent",
+        detail: `Natural Main-caliber ${topMissed.profileLabel} (${Math.round(topMissed.score)}) not reflected in official agency roles.`,
+      });
+    }
+  }
 
   return {
     cats,
-    roleScores,
-    peakRoleScore,
-    roleSynergy,
-    roleSynergyScore,
-    cumulativeMean,
-    base,
+    profileScores,
+    domainFits,
+    domains,
+    topProfile,
+    naturalRoles,
+    peakWeapon,
+    bestCraft,
+    starAura,
+    liveFloor,
+    coreBase,
+    flexBonus,
+    scoutGrade,
     popularityNeutral,
     drift,
     rawOvr,
     ovr,
     archetype,
+    signals,
   };
 }
 
-export const ovrOf = (idol: Idol, cfg: EngineConfig, popCtx: PopularityContext) =>
+export const ovrOf = (idol: Idol, cfg: EngineConfig, popCtx?: PopularityContext) =>
   computeOvr(idol, cfg, popCtx).ovr;
 
 /** Photocard rarity tier by OVR — drives the foil treatment */
@@ -562,4 +766,49 @@ export function tierOf(ovr: number): "holo" | "prism" | "core" | "rookie" {
   if (ovr >= 85) return "prism";
   if (ovr >= 78) return "core";
   return "rookie";
+}
+
+/**
+ * Unified Hybrid Fallback role display for PhotoCard & ScoutingTable:
+ * - Official non-Leader roles are used when present;
+ * - Otherwise auto-falls back to Top 2 Natural Scouted Roles (for Gen 4/5 positionless or Leader-only sheets);
+ * - Primary role label always names an on-stage duty (never just "Leader").
+ */
+export function displayRolesForIdol(
+  idol: Pick<Idol, "roles">,
+  breakdown: Pick<OvrBreakdown, "naturalRoles" | "topProfile">
+): {
+  chips: string[];
+  primaryLabel: string;
+  isLeader: boolean;
+  source: "official" | "scouted";
+} {
+  const isLeader = idol.roles.includes("leader");
+  const officialStage = idol.roles.filter((r) => !NON_SCORING_ROLES.includes(r));
+
+  if (officialStage.length > 0) {
+    const chips = [
+      ...(isLeader ? ["Leader"] : []),
+      ...officialStage.map(roleLabel),
+    ];
+    return {
+      chips,
+      primaryLabel: roleLabel(officialStage[0]),
+      isLeader,
+      source: "official",
+    };
+  }
+
+  const scoutedLabels = breakdown.naturalRoles.slice(0, 2).map((r) => r.label);
+  const fallbackPrimary = scoutedLabels[0] ?? breakdown.topProfile.label;
+  const chips = [
+    ...(isLeader ? ["Leader"] : []),
+    ...(scoutedLabels.length > 0 ? scoutedLabels : [breakdown.topProfile.label]),
+  ];
+  return {
+    chips,
+    primaryLabel: fallbackPrimary,
+    isLeader,
+    source: "scouted",
+  };
 }
