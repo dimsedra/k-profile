@@ -2,6 +2,9 @@
 
 Katalog dokumentasi teknis, intent, keputusan arsitektur, dan spesifikasi projek K-Profile.
 
+## RFC
+- [RFC-001: A&R Scouting & Management-Game OVR Engine](file:///home/eds/Code/k-profile/docs/rfc/rfc_001_scouting_ovr_engine.md) (2026-12-26) — Proposal perombakan mesin OVR berbasis 8 profil fungsi panggung lintas 20 sub-atribut, pemisahan *Craft* vs *Stage Readiness*, dan *Lineup Flex Bonus* aditif ala game manajemen.
+
 ## Intent
 - [Natural Multi-Role Archetype OVR](file:///home/eds/Code/k-profile/docs/intent/20261102_natural_archetype_ovr.md) (2026-11-02) — Perubahan konsep perhitungan OVR berbasis deteksi arketipe majemuk alami tanpa terkunci peran resmi grup.
 - [MBTI-Style Archetype Traits](file:///home/eds/Code/k-profile/docs/intent/20261102_archetype_traits.md) (2026-11-02) — Sistem gelar identitas kepribadian panggung 31 arketipe berbasis 5 atribut intrinsik idol.
