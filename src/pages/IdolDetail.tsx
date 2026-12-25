@@ -202,16 +202,16 @@ export function IdolDetail({ id }: { id: number }) {
                   </div>
 
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-mist">
-                    Role synergy ({Math.round((1 - config.cumulativeWeight) * 100)}%)
+                    5-pillar power-mean (p = {config.peakPower})
                   </p>
                   <div className="space-y-1.5">
-                    {breakdown.roleScores.map((r, i) => (
+                    {breakdown.pillarWeights.map((p, i) => (
                       <div
-                        key={r.roleId}
-                        className="grid grid-cols-[minmax(88px,auto)_1fr_42px_36px] items-center gap-2 text-[12px] tnum"
+                        key={p.key}
+                        className="grid grid-cols-[minmax(96px,auto)_1fr_42px_36px] items-center gap-2 text-[12px] tnum"
                       >
                         <span className="truncate font-semibold text-ink">
-                          {roleLabel(r.roleId)}
+                          {p.label}
                         </span>
                         <div className="h-1.5 overflow-hidden rounded-full bg-sleeve">
                           <div
@@ -219,38 +219,22 @@ export function IdolDetail({ id }: { id: number }) {
                               "h-full rounded-full",
                               i === 0 ? "bg-holo" : i === 1 ? "bg-holo/75" : "bg-holo/45"
                             )}
-                            style={{ width: `${Math.max(4, Math.round(r.weight * 100))}%` }}
+                            style={{ width: `${Math.max(4, Math.round(p.weight * 100))}%` }}
                           />
                         </div>
-                        <span className="text-right text-mist">{r.score.toFixed(2)}</span>
+                        <span className="text-right text-mist">{p.score.toFixed(2)}</span>
                         <span className="text-right font-bold text-ink">
-                          {Math.round(r.weight * 100)}%
+                          {Math.round(p.weight * 100)}%
                         </span>
                       </div>
                     ))}
                   </div>
-                  <p className="mt-2 tnum text-[11px] text-mist">
-                    Peak {breakdown.peakRoleScore.toFixed(2)} + synergy {breakdown.roleSynergy.toFixed(2)} ={" "}
-                    <span className="font-semibold text-ink">{breakdown.roleSynergyScore.toFixed(2)}</span>
-                  </p>
 
                   <div className="my-2.5 h-px bg-line" />
 
                   <div className="space-y-1.5 text-[12px] tnum">
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">
-                        5-pillar cumulative ({Math.round(config.cumulativeWeight * 100)}%)
-                      </span>
-                      <span className="font-semibold text-ink">
-                        {breakdown.cumulativeMean.toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-mist">
-                        Base craft{" "}
-                        {config.calibrationOffset !== 0 &&
-                          `(${config.calibrationOffset > 0 ? "+" : ""}${config.calibrationOffset.toFixed(2)})`}
-                      </span>
+                      <span className="text-mist">Base craft</span>
                       <span className="font-semibold text-ink">
                         {breakdown.base.toFixed(2)}
                       </span>

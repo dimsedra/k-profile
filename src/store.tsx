@@ -12,7 +12,6 @@ import {
   CATEGORIES,
   DEFAULT_CONFIG,
   ROLES,
-  SCORING_ROLES,
   computeOvr,
   computePopularityContext,
   type CategoryKey,
@@ -91,10 +90,7 @@ interface ValueRow {
 
 interface EngineRow {
   sub_weights: Record<CategoryKey, Record<string, number>>;
-  role_matrix: Record<string, Record<CategoryKey, number>>;
-  role_decay: number | string;
-  cumulative_weight?: number | string | null;
-  calibration_offset?: number | string | null;
+  peak_power?: number | string | null;
   drift_max: number | string;
   group_weight_mode: string | null;
 }
@@ -106,8 +102,6 @@ const errMsg = (e: unknown, fallback: string) =>
 export const isExternalPhoto = (u?: string) =>
   !!u && /^https?:\/\//i.test(u) && !u.includes("/storage/v1/object/");
 
-const CAT_KEYS: CategoryKey[] = ["vocal", "rap", "dance", "stage", "visual"];
-
 interface PhotoCols {
   photo_path: string | null;
   photo_kind: string;
@@ -116,9 +110,9 @@ interface PhotoCols {
 
 /**
  * Engine weights must carry exact canonical keys (atomic attr keys per
- * category, the 5 category keys per role). Anything else — wrong keys,
- * non-numbers — falls back to defaults per group, so a malformed row can
- * never freeze the UI or skew the rating silently.
+ * category). Anything else — wrong keys, non-numbers — falls back to
+ * defaults per group, so a malformed row can never freeze the UI or skew
+ * the rating silently.
  */
 function sanitizeEngine(eng: EngineRow): EngineConfig {
   const subWeights = { ...DEFAULT_CONFIG.subWeights };
@@ -135,43 +129,19 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
       );
     }
   }
-  const roleMatrix = { ...DEFAULT_CONFIG.roleMatrix };
-  for (const r of SCORING_ROLES) {
-    const row = (eng.role_matrix as Record<string, unknown> | null)?.[r.id];
-    if (
-      row !== null &&
-      typeof row === "object" &&
-      CAT_KEYS.every((k) => typeof (row as Record<string, unknown>)[k] === "number")
-    ) {
-      roleMatrix[r.id] = Object.fromEntries(
-        CAT_KEYS.map((k) => [k, Number((row as Record<string, number>)[k])])
-      ) as Record<CategoryKey, number>;
-    }
-  }
-  const roleDecay = Number(eng.role_decay);
-  const cumulativeWeight =
-    eng.cumulative_weight !== undefined && eng.cumulative_weight !== null
-      ? Number(eng.cumulative_weight)
-      : DEFAULT_CONFIG.cumulativeWeight;
-  const calibrationOffset =
-    eng.calibration_offset !== undefined && eng.calibration_offset !== null
-      ? Number(eng.calibration_offset)
-      : DEFAULT_CONFIG.calibrationOffset;
+  const peakPower =
+    eng.peak_power !== undefined && eng.peak_power !== null
+      ? Number(eng.peak_power)
+      : DEFAULT_CONFIG.peakPower;
   const driftMax = Number(eng.drift_max);
   const groupWeightMode =
     eng.group_weight_mode === "equal" ? "equal" : DEFAULT_CONFIG.groupWeightMode;
   return {
     subWeights,
-    roleMatrix,
-    roleDecay: Number.isFinite(roleDecay) ? roleDecay : DEFAULT_CONFIG.roleDecay,
-    cumulativeWeight:
-      Number.isFinite(cumulativeWeight) && cumulativeWeight >= 0 && cumulativeWeight <= 0.5
-        ? cumulativeWeight
-        : DEFAULT_CONFIG.cumulativeWeight,
-    calibrationOffset:
-      Number.isFinite(calibrationOffset) && calibrationOffset >= -2 && calibrationOffset <= 2
-        ? calibrationOffset
-        : DEFAULT_CONFIG.calibrationOffset,
+    peakPower:
+      Number.isFinite(peakPower) && peakPower >= 1 && peakPower <= 32
+        ? peakPower
+        : DEFAULT_CONFIG.peakPower,
     driftMax: Number.isFinite(driftMax) ? driftMax : DEFAULT_CONFIG.driftMax,
     groupWeightMode,
   };
@@ -671,10 +641,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .from("engine_config")
           .update({
             sub_weights: cfg.subWeights,
-            role_matrix: cfg.roleMatrix,
-            role_decay: cfg.roleDecay,
-            cumulative_weight: cfg.cumulativeWeight,
-            calibration_offset: cfg.calibrationOffset,
+            peak_power: cfg.peakPower,
             drift_max: cfg.driftMax,
             group_weight_mode: cfg.groupWeightMode,
             updated_at: new Date().toISOString(),

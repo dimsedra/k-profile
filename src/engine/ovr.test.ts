@@ -2,10 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   ROLES,
-  SCORING_ROLES,
   DEFAULT_CONFIG,
-  ROLE_SYNERGY_TEMP,
-  roleScore,
   computeOvr,
   computePopularityContext,
   ARCHETYPES,
@@ -15,27 +12,11 @@ import {
   type Idol,
 } from "./ovr.ts";
 
-describe("BP-OVR-001: Functional Role Pool & Role Scoring", () => {
-  test("ROLES defines 12 canonical roles and excludes allRounder", () => {
+describe("BP-OVR-001: Role Tags & Sub-Attribute Schema", () => {
+  test("ROLES defines 12 display role tags and excludes allRounder", () => {
     assert.equal(ROLES.length, 12);
     assert.equal(ROLES.some((r) => r.id === "allRounder"), false);
-    const leader = ROLES.find((r) => r.id === "leader");
-    assert.ok(leader);
-    assert.equal(leader.family, null);
-  });
-
-  test("SCORING_ROLES exports exactly 11 functional roles with valid families", () => {
-    assert.equal(SCORING_ROLES.length, 11);
-    const expectedIds = [
-      "mainVocal", "leadVocal", "subVocalist",
-      "mainRapper", "leadRapper", "subRapper",
-      "mainDancer", "leadDancer", "subDancer",
-      "visual", "center",
-    ];
-    assert.deepEqual(SCORING_ROLES.map((r) => r.id), expectedIds);
-    for (const r of SCORING_ROLES) {
-      assert.ok(["vocal", "rap", "dance", "visual", "center"].includes(r.family));
-    }
+    assert.ok(ROLES.some((r) => r.id === "leader"));
   });
 
   test("Rap category uses Diction instead of Lyricism with matching default weights", () => {
@@ -74,42 +55,9 @@ describe("BP-OVR-001: Functional Role Pool & Role Scoring", () => {
     ]);
     assert.equal(DEFAULT_CONFIG.subWeights.visual["visual.silhouette"], 30);
   });
-
-  test("roleScore computes weighted category scores accurately", () => {
-    const cats: Record<CategoryKey, number> = {
-      vocal: 90,
-      rap: 60,
-      dance: 70,
-      stage: 80,
-      visual: 75,
-    };
-    // mainVocal: vocal 55, rap 5, dance 10, stage 20, visual 10
-    // expected = (90*55 + 60*5 + 70*10 + 80*20 + 75*10) / 100
-    // = (4950 + 300 + 700 + 1600 + 750) / 100 = 8300 / 100 = 83.0
-    const score = roleScore(cats, "mainVocal", DEFAULT_CONFIG);
-    assert.equal(Math.round(score * 10) / 10, 83.0);
-  });
-
-  test("roleScore fails fast and loud on unknown role or removed allRounder", () => {
-    const cats: Record<CategoryKey, number> = {
-      vocal: 80,
-      rap: 80,
-      dance: 80,
-      stage: 80,
-      visual: 80,
-    };
-    assert.throws(
-      () => roleScore(cats, "allRounder", DEFAULT_CONFIG),
-      /Unknown or degenerate role in roleMatrix: allRounder/
-    );
-    assert.throws(
-      () => roleScore(cats, "unknownRole", DEFAULT_CONFIG),
-      /Unknown or degenerate role in roleMatrix: unknownRole/
-    );
-  });
 });
 
-describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
+describe("BP-OVR-002: 5-Pillar Power-Mean (L_p) OVR Calculation", () => {
   const makeIdol = (attrs: Record<string, number>, roles: string[] = ["mainVocal"]): Idol => ({
     id: 1,
     stageName: "Test Idol",
@@ -123,32 +71,7 @@ describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
     customFields: [],
   });
 
-  test("deduplicates hierarchical families and allows visual + center simultaneously", () => {
-    // Attributes favoring vocal + visual + center
-    const attrs: Record<string, number> = {
-      "vocal.technique": 95, "vocal.range": 95, "vocal.tone": 95, "vocal.stability": 95,
-      "rap.flow": 55, "rap.speed": 55, "rap.diction": 55, "rap.delivery": 55,
-      "dance.precision": 70, "dance.power": 70, "dance.flexibility": 70, "dance.musicality": 70,
-      "stage.charisma": 90, "stage.expression": 90, "stage.engagement": 90, "stage.energy": 90,
-      "visual.harmony": 95, "visual.silhouette": 95, "visual.styling": 95, "visual.camera": 95,
-    };
-    const idol = makeIdol(attrs);
-    const breakdown = computeOvr(idol, DEFAULT_CONFIG);
-
-    // Should include mainVocal, visual, center
-    const selectedIds = breakdown.roleScores.map((r) => r.roleId);
-    assert.ok(selectedIds.includes("mainVocal"));
-    assert.ok(!selectedIds.includes("leadVocal"));
-    assert.ok(!selectedIds.includes("subVocalist"));
-    assert.ok(selectedIds.includes("visual"));
-    assert.ok(selectedIds.includes("center"));
-
-    // Weights must sum to 1.0
-    const totalWeight = breakdown.roleScores.reduce((s, r) => s + r.weight, 0);
-    assert.ok(Math.abs(totalWeight - 1.0) < 1e-6);
-  });
-
-  test("computes exact Role Synergy + Cumulative blend and respects config knobs", () => {
+  test("computes exact L_p power-mean across 5 pillars and respects peakPower knob", () => {
     const uniform80: Record<string, number> = {
       "vocal.technique": 80, "vocal.range": 80, "vocal.tone": 80, "vocal.stability": 80,
       "rap.flow": 80, "rap.speed": 80, "rap.diction": 80, "rap.delivery": 80,
@@ -156,33 +79,30 @@ describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
       "stage.charisma": 80, "stage.expression": 80, "stage.engagement": 80, "stage.energy": 80,
       "visual.harmony": 80, "visual.silhouette": 80, "visual.styling": 80, "visual.camera": 80,
     };
-    const idol = makeIdol(uniform80);
-    const b = computeOvr(idol, DEFAULT_CONFIG);
+    const uniformRes = computeOvr(makeIdol(uniform80), DEFAULT_CONFIG);
+    assert.equal(uniformRes.pillarWeights.length, 5);
+    assert.ok(Math.abs(uniformRes.base - 80) < 1e-9);
+    assert.equal(uniformRes.ovr, 80);
+    const totalW = uniformRes.pillarWeights.reduce((s, r) => s + r.weight, 0);
+    assert.ok(Math.abs(totalW - 1.0) < 1e-6);
 
-    // All 5 families equal 80 => synergy = T * ln(5), base = 0.75*(80 + synergy) + 0.25*80 + 0.15
-    const expectedSynergy = ROLE_SYNERGY_TEMP * Math.log(5);
-    const expectedBase =
-      (1 - DEFAULT_CONFIG.cumulativeWeight) * (80 + expectedSynergy) +
-      DEFAULT_CONFIG.cumulativeWeight * 80 +
-      DEFAULT_CONFIG.calibrationOffset;
+    // Non-uniform specialist: Visual 98, Stage 93, others 76 -> exact L_p formula
+    const specialistAttrs: Record<string, number> = {
+      "vocal.technique": 76, "vocal.range": 76, "vocal.tone": 76, "vocal.stability": 76,
+      "rap.flow": 76, "rap.speed": 76, "rap.diction": 76, "rap.delivery": 76,
+      "dance.precision": 76, "dance.power": 76, "dance.flexibility": 76, "dance.musicality": 76,
+      "stage.charisma": 93, "stage.expression": 93, "stage.engagement": 93, "stage.energy": 93,
+      "visual.harmony": 98, "visual.silhouette": 98, "visual.styling": 98, "visual.camera": 98,
+    };
+    const spec12 = computeOvr(makeIdol(specialistAttrs), { ...DEFAULT_CONFIG, peakPower: 12 });
+    const expected12 = Math.pow((98 ** 12 + 93 ** 12 + 3 * 76 ** 12) / 5, 1 / 12);
+    assert.ok(Math.abs(spec12.base - expected12) < 1e-9);
+    assert.equal(spec12.pillarWeights[0].key, "visual");
+    assert.equal(spec12.pillarWeights[1].key, "stage");
 
-    assert.equal(b.roleScores.length, 5);
-    assert.equal(b.peakRoleScore, 80);
-    assert.equal(b.cumulativeMean, 80);
-    assert.ok(Math.abs(b.roleSynergy - expectedSynergy) < 1e-9);
-    assert.ok(Math.abs(b.base - expectedBase) < 1e-9);
-    const totalWeight = b.roleScores.reduce((s, r) => s + r.weight, 0);
-    assert.ok(Math.abs(totalWeight - 1.0) < 1e-6);
-
-    // Changing calibrationOffset shifts base and rawOvr 1-for-1
-    const shifted = computeOvr(idol, { ...DEFAULT_CONFIG, calibrationOffset: -1.0 });
-    assert.ok(Math.abs(shifted.base - (b.base - 1.15)) < 1e-9);
-
-    // Changing cumulativeWeight shifts the blend toward cumulativeMean (lowering uniform synergy lift)
-    const pureRole = computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: 0, calibrationOffset: 0 });
-    const halfCum = computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: 0.5, calibrationOffset: 0 });
-    assert.ok(Math.abs(pureRole.base - (80 + expectedSynergy)) < 1e-9);
-    assert.ok(Math.abs(halfCum.base - (80 + 0.5 * expectedSynergy)) < 1e-9);
+    // Higher peakPower spotlights the peak more strongly
+    const spec20 = computeOvr(makeIdol(specialistAttrs), { ...DEFAULT_CONFIG, peakPower: 20 });
+    assert.ok(spec20.base > spec12.base);
   });
 
   test("strictly monotonic: improving any secondary pillar never lowers OVR", () => {
@@ -225,27 +145,23 @@ describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
     assert.equal(resA.ovr, resB.ovr);
     assert.equal(resA.ovr, resC.ovr);
     assert.equal(resA.base, resB.base);
-    assert.deepEqual(resA.roleScores, resB.roleScores);
-    assert.deepEqual(resA.roleScores, resC.roleScores);
+    assert.deepEqual(resA.pillarWeights, resB.pillarWeights);
+    assert.deepEqual(resA.pillarWeights, resC.pillarWeights);
   });
 
-  test("fails fast on invalid cumulativeWeight or calibrationOffset in EngineConfig", () => {
+  test("fails fast on invalid peakPower in EngineConfig", () => {
     const idol = makeIdol({});
     assert.throws(
-      () => computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: -0.1 }),
-      /Invalid cumulativeWeight in EngineConfig/
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, peakPower: 0 }),
+      /Invalid peakPower in EngineConfig/
     );
     assert.throws(
-      () => computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: 1.1 }),
-      /Invalid cumulativeWeight in EngineConfig/
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, peakPower: 40 }),
+      /Invalid peakPower in EngineConfig/
     );
     assert.throws(
-      () => computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: NaN }),
-      /Invalid cumulativeWeight in EngineConfig/
-    );
-    assert.throws(
-      () => computeOvr(idol, { ...DEFAULT_CONFIG, calibrationOffset: NaN }),
-      /Invalid calibrationOffset in EngineConfig/
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, peakPower: NaN }),
+      /Invalid peakPower in EngineConfig/
     );
   });
 
