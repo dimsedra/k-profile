@@ -12,7 +12,6 @@ import {
   CATEGORIES,
   DEFAULT_CONFIG,
   ROLES,
-  SCORING_ROLES,
   computeOvr,
   computePopularityContext,
   type CategoryKey,
@@ -91,10 +90,6 @@ interface ValueRow {
 
 interface EngineRow {
   sub_weights: Record<CategoryKey, Record<string, number>>;
-  role_matrix: Record<string, Record<CategoryKey, number>>;
-  role_decay: number | string;
-  cumulative_weight?: number | string | null;
-  calibration_offset?: number | string | null;
   drift_max: number | string;
   drift_neutral?: number | string | null;
   group_weight_mode: string | null;
@@ -106,8 +101,6 @@ const errMsg = (e: unknown, fallback: string) =>
 /** External http(s) photo link (not one of our storage object URLs). */
 export const isExternalPhoto = (u?: string) =>
   !!u && /^https?:\/\//i.test(u) && !u.includes("/storage/v1/object/");
-
-const CAT_KEYS: CategoryKey[] = ["vocal", "rap", "dance", "stage", "visual"];
 
 interface PhotoCols {
   photo_path: string | null;
@@ -136,35 +129,13 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
       );
     }
   }
-  const roleMatrix = { ...DEFAULT_CONFIG.roleMatrix };
-  for (const r of SCORING_ROLES) {
-    const row = (eng.role_matrix as Record<string, unknown> | null)?.[r.id];
-    if (
-      row !== null &&
-      typeof row === "object" &&
-      CAT_KEYS.every((k) => typeof (row as Record<string, unknown>)[k] === "number")
-    ) {
-      roleMatrix[r.id] = Object.fromEntries(
-        CAT_KEYS.map((k) => [k, Number((row as Record<string, number>)[k])])
-      ) as Record<CategoryKey, number>;
-    }
-  }
-  const roleDecay = Number(eng.role_decay);
-  const cumulativeWeight =
-    eng.cumulative_weight !== undefined && eng.cumulative_weight !== null
-      ? Number(eng.cumulative_weight)
-      : DEFAULT_CONFIG.cumulativeWeight;
-  const calibrationOffset =
-    eng.calibration_offset !== undefined && eng.calibration_offset !== null
-      ? Number(eng.calibration_offset)
-      : DEFAULT_CONFIG.calibrationOffset;
   const driftMax = Number(eng.drift_max);
   let driftNeutral: number | null = DEFAULT_CONFIG.driftNeutral;
   if (eng.drift_neutral === null) {
     driftNeutral = null;
   } else if (eng.drift_neutral !== undefined) {
     const parsedNeutral = Number(eng.drift_neutral);
-    if (Number.isFinite(parsedNeutral) && parsedNeutral >= 50 && parsedNeutral <= 90) {
+    if (Number.isFinite(parsedNeutral) && parsedNeutral >= 50 && parsedNeutral <= 95) {
       driftNeutral = parsedNeutral;
     }
   }
@@ -172,17 +143,7 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
     eng.group_weight_mode === "equal" ? "equal" : DEFAULT_CONFIG.groupWeightMode;
   return {
     subWeights,
-    roleMatrix,
-    roleDecay: Number.isFinite(roleDecay) ? roleDecay : DEFAULT_CONFIG.roleDecay,
-    cumulativeWeight:
-      Number.isFinite(cumulativeWeight) && cumulativeWeight >= 0 && cumulativeWeight <= 0.5
-        ? cumulativeWeight
-        : DEFAULT_CONFIG.cumulativeWeight,
-    calibrationOffset:
-      Number.isFinite(calibrationOffset) && calibrationOffset >= -2 && calibrationOffset <= 2
-        ? calibrationOffset
-        : DEFAULT_CONFIG.calibrationOffset,
-    driftMax: Number.isFinite(driftMax) ? driftMax : DEFAULT_CONFIG.driftMax,
+    driftMax: Number.isFinite(driftMax) && driftMax >= 0 ? driftMax : DEFAULT_CONFIG.driftMax,
     driftNeutral,
     groupWeightMode,
   };
@@ -682,10 +643,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .from("engine_config")
           .update({
             sub_weights: cfg.subWeights,
-            role_matrix: cfg.roleMatrix,
-            role_decay: cfg.roleDecay,
-            cumulative_weight: cfg.cumulativeWeight,
-            calibration_offset: cfg.calibrationOffset,
             drift_max: cfg.driftMax,
             drift_neutral: cfg.driftNeutral,
             group_weight_mode: cfg.groupWeightMode,
@@ -826,7 +783,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (members.length === 0) return null;
       const inputs: GroupMemberInput[] = members.map((m) => {
         const b = computeOvr(m, config, popularityContext);
-        return { id: m.id, cats: b.cats, ovr: b.ovr, popularity: m.popularity };
+        return {
+          id: m.id,
+          stageName: m.stageName,
+          cats: b.cats,
+          domains: b.domains,
+          dancePrecision: m.attrs["dance.precision"] ?? 50,
+          ovr: b.ovr,
+          popularity: m.popularity,
+        };
       });
       return computeGroupStats(inputs, config.groupWeightMode);
     },

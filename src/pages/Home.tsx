@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../store";
-import { CATEGORIES, computeOvr, roleLabel } from "../engine/ovr";
+import { CATEGORIES, computeOvr, displayRolesForIdol } from "../engine/ovr";
 import { OvrBadge, PhotoCard, Portrait, statTone } from "../components/ui";
 import { cn } from "../utils/cn";
 
@@ -12,7 +12,7 @@ export function Home() {
       idols
         .map((idol) => {
           const b = computeOvr(idol, config, popularityContext);
-          return { idol, rawOvr: b.rawOvr, ovr: b.ovr };
+          return { idol, rawOvr: b.rawOvr, ovr: b.ovr, primaryRole: displayRolesForIdol(idol, b).primaryLabel };
         })
         .sort((a, b) => b.rawOvr - a.rawOvr || a.idol.id - b.idol.id),
     [idols, config, popularityContext]
@@ -132,7 +132,7 @@ export function Home() {
             href={`#/idol/${top.idol.id}`}
             portrait={<Portrait idol={top.idol} className="h-full w-full" />}
             name={top.idol.stageName}
-            sub={`${top.idol.group} — ${roleLabel(top.idol.roles[0] ?? "")}`}
+            sub={`${top.idol.group} — ${top.primaryRole}`}
             metric={<OvrBadge ovr={top.ovr} size="md" />}
           />
           {topGroup && (
@@ -158,7 +158,7 @@ export function Home() {
             href={`#/idol/${popular.idol.id}`}
             portrait={<Portrait idol={popular.idol} className="h-full w-full" />}
             name={popular.idol.stageName}
-            sub={`${popular.idol.group} — ${roleLabel(popular.idol.roles[0] ?? "")}`}
+            sub={`${popular.idol.group} — ${popular.primaryRole}`}
             metric={
               <span className={cn("font-display tnum text-xl font-bold", statTone(popular.idol.popularity))}>
                 {popular.idol.popularity}

@@ -289,12 +289,14 @@ export function Portrait({
 export function PhotoCard({
   idol,
   ovr,
+  roleChips,
   href,
   className,
   settle = false,
 }: {
   idol: Idol;
   ovr: number;
+  roleChips?: string[];
   href?: string;
   className?: string;
   settle?: boolean;
@@ -303,9 +305,10 @@ export function PhotoCard({
   const holo = tier === "holo";
   const outerRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
+  const labels = roleChips ?? idol.roles.map(roleLabel);
   // Marquee only when the chips actually overflow — measured, not guessed,
   // so wide cards with few roles stay perfectly still.
-  const [marquee, setMarquee] = useState(idol.roles.length > 2);
+  const [marquee, setMarquee] = useState(labels.length > 2);
 
   useEffect(() => {
     const outer = outerRef.current;
@@ -317,15 +320,15 @@ export function PhotoCard({
     ro.observe(outer);
     ro.observe(copy);
     return () => ro.disconnect();
-  }, [idol.roles]);
+  }, [labels]);
 
-  const chips = idol.roles.map((r, i) => (
+  const chips = labels.map((label, i) => (
     <span
-      key={`${r}-${i}`}
+      key={`${label}-${i}`}
       className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm"
     >
       <span className="text-white/60 tnum">{i + 1}</span>
-      {roleLabel(r)}
+      {label}
     </span>
   ));
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
-import { CATEGORIES, computeOvr, roleLabel } from "../engine/ovr";
+import { CATEGORIES, computeOvr, displayRolesForIdol, roleLabel } from "../engine/ovr";
 import { OvrBadge, Panel, PentagonChart, PhotoCard, StatBar, statTone } from "../components/ui";
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
@@ -62,9 +62,11 @@ export function IdolDetail({ id }: { id: number }) {
     (g) => g.name.toLowerCase() === idol.group.toLowerCase()
   )?.id;
 
-  // Uniform compact header for every idol: no per-name conditions,
-  // nothing truncates.
-  const subText = `${idol.group} — ${idol.roles.map((r, i) => `${i + 1}. ${roleLabel(r)}`).join(", ")}`;
+  const displayedRoles = displayRolesForIdol(idol, breakdown);
+  const subText =
+    idol.roles.length > 0
+      ? `${idol.group} — ${idol.roles.map((r, i) => `${i + 1}. ${roleLabel(r)}`).join(", ")}`
+      : `${idol.group} — ${displayedRoles.chips.join(" · ")} (auto-scouted)`;
 
   const facts: [string, string][] = [
     ["Real name", idol.realName ?? ""],
@@ -80,7 +82,7 @@ export function IdolDetail({ id }: { id: number }) {
       <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
         {/* Left pane — the card and the person */}
         <div className="min-w-0">
-          <PhotoCard idol={idol} ovr={breakdown.ovr} />
+          <PhotoCard idol={idol} ovr={breakdown.ovr} roleChips={displayedRoles.chips} />
           {isAdmin && (
             <div className="mt-4 flex gap-2">
               <button
@@ -190,7 +192,7 @@ export function IdolDetail({ id }: { id: number }) {
                   id="ovr-breakdown-popover"
                   role="region"
                   aria-label="Rating breakdown"
-                  className="absolute left-0 right-0 top-[calc(100%+10px)] z-30 rounded-xl border border-line bg-paper p-3.5 shadow-lg sm:left-auto sm:w-[340px]"
+                  className="absolute left-0 right-0 top-[calc(100%+10px)] z-30 rounded-xl border border-line bg-paper p-3.5 shadow-lg sm:left-auto sm:w-[350px]"
                 >
                   <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-line pb-2.5">
                     <span className="font-display text-[13px] font-bold text-ink">
@@ -202,62 +204,73 @@ export function IdolDetail({ id }: { id: number }) {
                   </div>
 
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-mist">
-                    Role synergy ({Math.round((1 - config.cumulativeWeight) * 100)}%)
+                    Best style in each skill
                   </p>
                   <div className="space-y-1.5">
-                    {breakdown.roleScores.map((r, i) => (
+                    {breakdown.domainFits.map((fit, i) => (
                       <div
-                        key={r.roleId}
-                        className="grid grid-cols-[minmax(88px,auto)_1fr_42px_36px] items-center gap-2 text-[12px] tnum"
+                        key={fit.domain}
+                        className="grid grid-cols-[minmax(112px,auto)_1fr_36px_42px] items-center gap-2 text-[12px] tnum"
                       >
                         <span className="truncate font-semibold text-ink">
-                          {roleLabel(r.roleId)}
+                          {fit.profileLabel}
                         </span>
                         <div className="h-1.5 overflow-hidden rounded-full bg-sleeve">
                           <div
                             className={cn(
                               "h-full rounded-full",
-                              i === 0 ? "bg-holo" : i === 1 ? "bg-holo/75" : "bg-holo/45"
+                              fit.tier === "main" ? "bg-punch" : i === 0 ? "bg-holo" : "bg-ink/35"
                             )}
-                            style={{ width: `${Math.max(4, Math.round(r.weight * 100))}%` }}
+                            style={{ width: `${Math.max(4, Math.min(100, ((fit.score - 50) / 50) * 100))}%` }}
                           />
                         </div>
-                        <span className="text-right text-mist">{r.score.toFixed(2)}</span>
-                        <span className="text-right font-bold text-ink">
-                          {Math.round(r.weight * 100)}%
+                        <span className="text-right font-semibold text-ink">
+                          {fit.score.toFixed(1)}
+                        </span>
+                        <span
+                          className={cn(
+                            "text-right text-[10px] font-bold uppercase",
+                            fit.tier === "main"
+                              ? "text-punch"
+                              : fit.tier === "lead"
+                                ? "text-holo"
+                                : "text-mist"
+                          )}
+                        >
+                          {fit.tier ?? "—"}
                         </span>
                       </div>
                     ))}
                   </div>
-                  <p className="mt-2 tnum text-[11px] text-mist">
-                    Peak {breakdown.peakRoleScore.toFixed(2)} + synergy {breakdown.roleSynergy.toFixed(2)} ={" "}
-                    <span className="font-semibold text-ink">{breakdown.roleSynergyScore.toFixed(2)}</span>
-                  </p>
 
                   <div className="my-2.5 h-px bg-line" />
 
                   <div className="space-y-1.5 text-[12px] tnum">
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">
-                        5-pillar cumulative ({Math.round(config.cumulativeWeight * 100)}%)
-                      </span>
-                      <span className="font-semibold text-ink">
-                        {breakdown.cumulativeMean.toFixed(2)}
+                      <span className="text-mist">Top skill (35%)</span>
+                      <span className="font-semibold text-ink">{breakdown.peakWeapon.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">Best core skill · Voc/Rap/Dnc (30%)</span>
+                      <span className="font-semibold text-ink">{breakdown.bestCraft.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">Stage &amp; Visual (20%)</span>
+                      <span className="font-semibold text-ink">{breakdown.starAura.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">Live reliability (15%)</span>
+                      <span className="font-semibold text-ink">{breakdown.liveFloor.toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">Multi-role bonus (&gt;87)</span>
+                      <span className={cn("font-semibold", breakdown.flexBonus > 0 ? "text-emerald-600" : "text-mist")}>
+                        +{breakdown.flexBonus.toFixed(2)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-mist">
-                        Base craft{" "}
-                        {config.calibrationOffset !== 0 &&
-                          `(${config.calibrationOffset > 0 ? "+" : ""}${config.calibrationOffset.toFixed(2)})`}
-                      </span>
-                      <span className="font-semibold text-ink">
-                        {breakdown.base.toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-mist">
-                        Popularity drift{" "}
+                        Popularity{" "}
                         {config.driftMax <= 0
                           ? "(off)"
                           : config.driftNeutral === null
@@ -282,7 +295,7 @@ export function IdolDetail({ id }: { id: number }) {
 
                   <div className="mt-2.5 flex items-center justify-between rounded-lg bg-sleeve px-2.5 py-2 text-[12px] font-bold text-ink tnum">
                     <span>
-                      {breakdown.base.toFixed(2)}{" "}
+                      Skill {breakdown.scoutGrade.toFixed(2)}{" "}
                       {breakdown.drift >= 0 ? "+" : "−"}{" "}
                       {Math.abs(breakdown.drift).toFixed(2)}
                     </span>
@@ -300,31 +313,62 @@ export function IdolDetail({ id }: { id: number }) {
             <Panel>
               <PentagonChart values={breakdown.cats} />
             </Panel>
-            <Panel title="Archetype trait">
+            <Panel title="Archetype">
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-                <span className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl text-ink">
-                  {breakdown.archetype.title}
-                </span>
+                <div>
+                  <span className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl text-ink">
+                    {breakdown.archetype.title}
+                  </span>
+                  {breakdown.archetype.subtitle && (
+                    <span className="ml-2.5 text-[13px] font-semibold text-punch">
+                      · {breakdown.archetype.subtitle}
+                    </span>
+                  )}
+                </div>
                 <span className="text-[12px] font-semibold text-mist uppercase tracking-wider">
-                  {breakdown.archetype.activeCategories.length} of 5 pillars
+                  {breakdown.archetype.activeDomains.length} of 5 standout skills
                 </span>
               </div>
               <p className="mt-3 text-[15px] leading-relaxed text-mist">
                 {breakdown.archetype.description}
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {breakdown.archetype.activeCategories.map((catKey) => {
-                  const catDef = CATEGORIES.find((c) => c.key === catKey);
-                  return (
-                    <span
-                      key={catKey}
-                      className="inline-flex items-center rounded-lg border border-line bg-sleeve px-3 py-1.5 text-[13px] font-semibold text-ink"
-                    >
-                      {catDef?.label ?? catKey}
-                    </span>
-                  );
-                })}
-              </div>
+
+              {breakdown.naturalRoles.length > 0 && (
+                <div className="mt-4">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-mist">
+                    Best-fit roles
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {breakdown.naturalRoles.map((nr) => (
+                      <span
+                        key={nr.domain}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold",
+                          nr.tier === "main"
+                            ? "border-punch/30 bg-punch-soft/40 text-ink"
+                            : "border-line bg-sleeve text-ink"
+                        )}
+                      >
+                        <span>{nr.label}</span>
+                        <span className="tnum text-[11px] text-mist">{Math.round(nr.score)}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {breakdown.signals.length > 0 && (
+                <div className="mt-4 border-t border-line pt-3.5 space-y-2">
+                  {breakdown.signals.map((sig) => (
+                    <div key={sig.id} className="flex items-baseline gap-2 text-[12px]">
+                      <span className="shrink-0 rounded-md bg-holo-soft px-2 py-0.5 text-[11px] font-bold text-holo">
+                        {sig.label}
+                      </span>
+                      <span className="text-mist">{sig.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Panel>
           </div>
 
