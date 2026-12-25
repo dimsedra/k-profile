@@ -6,7 +6,7 @@ import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
 export function IdolDetail({ id }: { id: number }) {
-  const { idols, groups, config, deleteIdol, isAdmin, ready } = useStore();
+  const { idols, groups, config, popularityContext, deleteIdol, isAdmin, ready } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [breakdownOpen, setBreakdownOpen] = useState(false);
@@ -32,8 +32,8 @@ export function IdolDetail({ id }: { id: number }) {
 
   const idol = idols.find((i) => i.id === id);
   const breakdown = useMemo(
-    () => (idol ? computeOvr(idol, config) : null),
-    [idol, config]
+    () => (idol ? computeOvr(idol, config, popularityContext) : null),
+    [idol, config, popularityContext]
   );
 
   if (!ready) {
@@ -256,7 +256,14 @@ export function IdolDetail({ id }: { id: number }) {
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Popularity drift ({idol.popularity} pts)</span>
+                      <span className="text-mist">
+                        Popularity drift{" "}
+                        {config.driftMax <= 0
+                          ? "(off)"
+                          : config.driftNeutral === null
+                            ? `(${idol.popularity} vs median ${breakdown.popularityNeutral.toFixed(1)})`
+                            : `(${idol.popularity} vs ${breakdown.popularityNeutral})`}
+                      </span>
                       <span
                         className={cn(
                           "font-bold",
@@ -347,8 +354,11 @@ export function IdolDetail({ id }: { id: number }) {
               </div>
               <StatBar label="Fandom score" value={idol.popularity} min={0} max={100} />
               <p className="mt-4 text-[12px] leading-relaxed text-mist">
-                Popularity is measured in points from 0 to 100 and never dominates:
-                it drifts the overall rating by at most ±{config.driftMax} points.
+                {config.driftMax <= 0
+                  ? "Popularity drift is currently disabled in Settings; overall rating reflects craft alone."
+                  : config.driftNeutral === null
+                    ? `Popularity is measured from 0 to 100 and drifts the overall rating by at most ±${config.driftMax} points around the live catalog median (${breakdown.popularityNeutral.toFixed(1)} pts).`
+                    : `Popularity is measured from 0 to 100 and drifts the overall rating by at most ±${config.driftMax} points around the neutral mark (${breakdown.popularityNeutral} pts).`}
               </p>
             </Panel>
           </div>

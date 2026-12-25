@@ -70,7 +70,7 @@ function buildQuickMatchups(rated: RatedIdol[]): QuickMatchup[] {
 }
 
 export function Compare({ a, b }: { a?: string; b?: string }) {
-  const { idols, config, ready } = useStore();
+  const { idols, config, popularityContext, ready } = useStore();
   const idolA = idols.find((i) => String(i.id) === a);
   const idolB = idols.find((i) => String(i.id) === b);
   // Mobile stepped flow when both idols are already selected.
@@ -79,10 +79,10 @@ export function Compare({ a, b }: { a?: string; b?: string }) {
   const rated = useMemo<RatedIdol[]>(
     () =>
       idols.map((idol) => {
-        const res = computeOvr(idol, config);
+        const res = computeOvr(idol, config, popularityContext);
         return { idol, cats: res.cats, rawOvr: res.rawOvr, ovr: res.ovr };
       }),
-    [idols, config]
+    [idols, config, popularityContext]
   );
 
   const matchups = useMemo(() => buildQuickMatchups(rated), [rated]);
@@ -98,8 +98,8 @@ export function Compare({ a, b }: { a?: string; b?: string }) {
   const sameIds = !!a && !!b && a === b;
   const showStats = !!idolA && !!idolB && !sameIds;
   const activeSlot = editing ?? (!idolA ? "a" : !idolB ? "b" : null);
-  const breakA = idolA ? computeOvr(idolA, config) : null;
-  const breakB = idolB ? computeOvr(idolB, config) : null;
+  const breakA = idolA ? computeOvr(idolA, config, popularityContext) : null;
+  const breakB = idolB ? computeOvr(idolB, config, popularityContext) : null;
   const subA = idolA
     ? `${idolA.group} — ${idolA.roles.map((r, i) => `${i + 1}. ${roleLabel(r)}`).join(", ")}`
     : "";

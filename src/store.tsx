@@ -14,9 +14,11 @@ import {
   ROLES,
   SCORING_ROLES,
   computeOvr,
+  computePopularityContext,
   type CategoryKey,
   type EngineConfig,
   type Idol,
+  type PopularityContext,
 } from "./engine/ovr";
 import { computeGroupStats, type GroupMemberInput, type GroupStats } from "./engine/groups";
 import { getSupabase, supabaseEnvMissing, versionedPhotoUrl } from "./lib/supabase";
@@ -94,6 +96,7 @@ interface EngineRow {
   cumulative_weight?: number | string | null;
   calibration_offset?: number | string | null;
   drift_max: number | string;
+  drift_neutral?: number | string | null;
   group_weight_mode: string | null;
 }
 
@@ -156,6 +159,15 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
       ? Number(eng.calibration_offset)
       : DEFAULT_CONFIG.calibrationOffset;
   const driftMax = Number(eng.drift_max);
+  let driftNeutral: number | null = DEFAULT_CONFIG.driftNeutral;
+  if (eng.drift_neutral === null) {
+    driftNeutral = null;
+  } else if (eng.drift_neutral !== undefined) {
+    const parsedNeutral = Number(eng.drift_neutral);
+    if (Number.isFinite(parsedNeutral) && parsedNeutral >= 50 && parsedNeutral <= 90) {
+      driftNeutral = parsedNeutral;
+    }
+  }
   const groupWeightMode =
     eng.group_weight_mode === "equal" ? "equal" : DEFAULT_CONFIG.groupWeightMode;
   return {
@@ -171,6 +183,7 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
         ? calibrationOffset
         : DEFAULT_CONFIG.calibrationOffset,
     driftMax: Number.isFinite(driftMax) ? driftMax : DEFAULT_CONFIG.driftMax,
+    driftNeutral,
     groupWeightMode,
   };
 }
@@ -225,6 +238,7 @@ interface Store {
   error: string | null;
   idols: Idol[];
   config: EngineConfig;
+  popularityContext: PopularityContext;
   fieldDefs: FieldDef[];
   groups: GroupEntry[];
   agencies: AgencyEntry[];
@@ -673,6 +687,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             cumulative_weight: cfg.cumulativeWeight,
             calibration_offset: cfg.calibrationOffset,
             drift_max: cfg.driftMax,
+            drift_neutral: cfg.driftNeutral,
             group_weight_mode: cfg.groupWeightMode,
             updated_at: new Date().toISOString(),
           })
@@ -802,18 +817,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refresh, resolveAgencyId]
   );
 
+  const popularityContext = useMemo(() => computePopularityContext(idols), [idols]);
+
   const groupStats = useCallback(
     (groupId: number) => {
       const ids = new Set(byGroup.get(groupId) ?? []);
       const members = idols.filter((i) => ids.has(i.id));
       if (members.length === 0) return null;
       const inputs: GroupMemberInput[] = members.map((m) => {
-        const b = computeOvr(m, config);
+        const b = computeOvr(m, config, popularityContext);
         return { id: m.id, cats: b.cats, ovr: b.ovr, popularity: m.popularity };
       });
       return computeGroupStats(inputs, config.groupWeightMode);
     },
-    [byGroup, idols, config]
+    [byGroup, idols, config, popularityContext]
   );
 
   const updateGroup = useCallback(
@@ -879,6 +896,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       error,
       idols,
       config,
+      popularityContext,
       fieldDefs,
       groups,
       agencies,
@@ -905,6 +923,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       error,
       idols,
       config,
+      popularityContext,
       fieldDefs,
       groups,
       agencies,

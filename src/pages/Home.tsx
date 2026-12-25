@@ -5,17 +5,17 @@ import { OvrBadge, PhotoCard, Portrait, statTone } from "../components/ui";
 import { cn } from "../utils/cn";
 
 export function Home() {
-  const { idols, config, ready, groups: groupList, groupStats, groupMemberIds } = useStore();
+  const { idols, config, popularityContext, ready, groups: groupList, groupStats, groupMemberIds } = useStore();
 
   const rated = useMemo(
     () =>
       idols
         .map((idol) => {
-          const b = computeOvr(idol, config);
+          const b = computeOvr(idol, config, popularityContext);
           return { idol, rawOvr: b.rawOvr, ovr: b.ovr };
         })
         .sort((a, b) => b.rawOvr - a.rawOvr || a.idol.id - b.idol.id),
-    [idols, config]
+    [idols, config, popularityContext]
   );
 
   // Pick 3 random distinct idols once per visit so every idol gets featured;
@@ -72,12 +72,12 @@ export function Home() {
       CATEGORIES.map((cat) => {
         let best: { idol: (typeof idols)[number]; value: number } | null = null;
         for (const idol of idols) {
-          const v = computeOvr(idol, config).cats[cat.key];
+          const v = computeOvr(idol, config, popularityContext).cats[cat.key];
           if (!best || v > best.value) best = { idol, value: v };
         }
         return { cat, best };
       }),
-    [idols, config]
+    [idols, config, popularityContext]
   );
 
   if (!ready) {

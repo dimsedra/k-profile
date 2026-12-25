@@ -3,7 +3,7 @@ import { useStore } from "../store";
 import { OvrBadge, Panel, PhotoCard, Portrait, StatBar, statTone } from "../components/ui";
 import { SuggestInput } from "../components/SuggestInput";
 import { isExternalPhoto } from "../store";
-import { CATEGORIES, computeOvr, ovrOf, roleLabel, type CategoryKey, type EngineConfig, type Idol } from "../engine/ovr";
+import { CATEGORIES, computeOvr, ovrOf, roleLabel, type CategoryKey, type EngineConfig, type Idol, type PopularityContext } from "../engine/ovr";
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
@@ -13,7 +13,7 @@ const labelCls = "mb-1.5 block text-[13px] font-semibold";
 
 export function GroupDetail({ id }: { id: number }) {
   const {
-    groups, groupStats, groupMemberIds, idols, config,
+    groups, groupStats, groupMemberIds, idols, config, popularityContext,
     ready, isAdmin, updateGroup, deleteGroup, agencies,
   } = useStore();
   const [editing, setEditing] = useState(false);
@@ -466,10 +466,10 @@ export function GroupDetail({ id }: { id: number }) {
           <h2 className="mt-10 font-display text-[16px] font-semibold">Members</h2>
           <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
             {members.map((m) => (
-              <PhotoCard key={m.id} idol={m} ovr={ovrOf(m, config)} href={`#/idol/${m.id}`} />
+              <PhotoCard key={m.id} idol={m} ovr={ovrOf(m, config, popularityContext)} href={`#/idol/${m.id}`} />
             ))}
           </div>
-          <MemberTable members={members} config={config} />
+          <MemberTable members={members} config={config} popularityContext={popularityContext} />
         </>
       )}
     </div>
@@ -511,16 +511,24 @@ function memberValue(
   }
 }
 
-function MemberTable({ members, config }: { members: Idol[]; config: EngineConfig }) {
+function MemberTable({
+  members,
+  config,
+  popularityContext,
+}: {
+  members: Idol[];
+  config: EngineConfig;
+  popularityContext: PopularityContext;
+}) {
   const [sort, setSort] = useState<{ key: MemberSortKey; dir: 1 | -1 }>({ key: "ovr", dir: -1 });
 
   const rows = useMemo(
     () =>
       members.map((idol) => {
-        const b = computeOvr(idol, config);
+        const b = computeOvr(idol, config, popularityContext);
         return { idol, cats: b.cats, rawOvr: b.rawOvr, ovr: b.ovr, archetype: b.archetype.title };
       }),
-    [members, config]
+    [members, config, popularityContext]
   );
 
   const visible = useMemo(() => {

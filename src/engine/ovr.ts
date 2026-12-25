@@ -165,8 +165,10 @@ export interface EngineConfig {
   cumulativeWeight: number;
   /** global calibration offset in OVR points (-2.0 to +2.0) */
   calibrationOffset: number;
-  /** maximum OVR points popularity can drift, plus or minus */
+  /** maximum OVR points popularity can drift, plus or minus (0 = disabled) */
   driftMax: number;
+  /** neutral popularity point: fixed 50–90 (default 70), or null for catalog true median */
+  driftNeutral: number | null;
   /** how members pull group combined stats: by popularity or equal */
   groupWeightMode: "popularity" | "equal";
 }
@@ -200,6 +202,7 @@ export const DEFAULT_CONFIG: EngineConfig = {
   cumulativeWeight: 0.25,
   calibrationOffset: 0.15,
   driftMax: 2,
+  driftNeutral: 70,
   groupWeightMode: "popularity",
 };
 
@@ -416,6 +419,30 @@ export function computeArchetype(cats: Record<CategoryKey, number>): ArchetypeRe
   };
 }
 
+export interface PopularityContext {
+  /** True median popularity across the catalog */
+  median: number;
+  /** Farthest distance from the median across the catalog: max(max - median, median - min) */
+  halfSpan: number;
+}
+
+/** Compute the catalog's true median popularity and symmetric outer span. */
+export function computePopularityContext(
+  idols: readonly Pick<Idol, "popularity">[]
+): PopularityContext {
+  if (idols.length === 0) {
+    return { median: 50, halfSpan: 50 };
+  }
+  const sorted = idols.map((i) => i.popularity).sort((a, b) => a - b);
+  const n = sorted.length;
+  const median =
+    n % 2 === 1
+      ? sorted[(n - 1) / 2]
+      : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  const halfSpan = Math.max(sorted[n - 1] - median, median - sorted[0]);
+  return { median, halfSpan };
+}
+
 export interface OvrBreakdown {
   cats: Record<CategoryKey, number>;
   /** Best role per unique family (5 families), ranked best-first with smooth synergy share */
@@ -429,6 +456,8 @@ export interface OvrBreakdown {
   /** Unweighted mean of the 5 parent category scores */
   cumulativeMean: number;
   base: number;
+  /** Effective neutral popularity point used for drift (fixed 50–90 or live catalog median) */
+  popularityNeutral: number;
   drift: number;
   rawOvr: number;
   ovr: number;
@@ -437,12 +466,22 @@ export interface OvrBreakdown {
 }
 
 /** Full three-tier calculation: Role Synergy (LSE) + 5-Pillar Cumulative Mean + Popularity Drift */
-export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
+export function computeOvr(
+  idol: Idol,
+  cfg: EngineConfig,
+  popCtx?: PopularityContext
+): OvrBreakdown {
   if (!Number.isFinite(cfg.cumulativeWeight) || cfg.cumulativeWeight < 0 || cfg.cumulativeWeight > 1) {
     throw new Error("Invalid cumulativeWeight in EngineConfig");
   }
   if (!Number.isFinite(cfg.calibrationOffset)) {
     throw new Error("Invalid calibrationOffset in EngineConfig");
+  }
+  if (
+    cfg.driftNeutral !== null &&
+    (!Number.isFinite(cfg.driftNeutral) || cfg.driftNeutral < 50 || cfg.driftNeutral > 90)
+  ) {
+    throw new Error("Invalid driftNeutral in EngineConfig");
   }
 
   const cats = categoryScores(idol, cfg);
@@ -484,8 +523,17 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
     cfg.cumulativeWeight * cumulativeMean +
     cfg.calibrationOffset;
 
-  // Tier 3 — Popularity Drift
-  const drift = ((idol.popularity - 50) / 50) * cfg.driftMax;
+  // Tier 3 — Popularity Drift (fixed neutral 50–90 or catalog true median; 0 when disabled)
+  const ctx = popCtx ?? { median: 50, halfSpan: 50 };
+  const popularityNeutral = cfg.driftNeutral === null ? ctx.median : cfg.driftNeutral;
+  const driftSpan = cfg.driftNeutral === null ? ctx.halfSpan : Math.max(100 - cfg.driftNeutral, 1);
+  const drift =
+    cfg.driftMax <= 0 || driftSpan <= 0
+      ? 0
+      : Math.max(
+          -cfg.driftMax,
+          Math.min(cfg.driftMax, ((idol.popularity - popularityNeutral) / driftSpan) * cfg.driftMax)
+        );
   const rawOvr = Math.max(40, Math.min(99, base + drift));
   const ovr = Math.round(rawOvr);
 
@@ -497,6 +545,7 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
     roleSynergyScore,
     cumulativeMean,
     base,
+    popularityNeutral,
     drift,
     rawOvr,
     ovr,
@@ -504,7 +553,8 @@ export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
   };
 }
 
-export const ovrOf = (idol: Idol, cfg: EngineConfig) => computeOvr(idol, cfg).ovr;
+export const ovrOf = (idol: Idol, cfg: EngineConfig, popCtx: PopularityContext) =>
+  computeOvr(idol, cfg, popCtx).ovr;
 
 /** Photocard rarity tier by OVR — drives the foil treatment */
 export function tierOf(ovr: number): "holo" | "prism" | "core" | "rookie" {

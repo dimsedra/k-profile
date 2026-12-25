@@ -7,6 +7,8 @@ import {
   ROLE_SYNERGY_TEMP,
   roleScore,
   computeOvr,
+  computePopularityContext,
+  ovrOf,
   ARCHETYPES,
   computeArchetype,
   CATEGORIES,
@@ -246,11 +248,60 @@ describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
       () => computeOvr(idol, { ...DEFAULT_CONFIG, calibrationOffset: NaN }),
       /Invalid calibrationOffset in EngineConfig/
     );
+    assert.throws(
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, driftNeutral: 49 }),
+      /Invalid driftNeutral in EngineConfig/
+    );
+    assert.throws(
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, driftNeutral: 91 }),
+      /Invalid driftNeutral in EngineConfig/
+    );
+  });
+
+  test("popularity drift supports fixed neutral (50-90), catalog median (null), and off (driftMax=0)", () => {
+    const idol = { ...makeIdol({}), popularity: 85 };
+
+    // Default fixed neutral = 70 -> (85 - 70) / (100 - 70) * 2 = +1.0
+    const fixed70 = computeOvr(idol, DEFAULT_CONFIG);
+    assert.equal(fixed70.popularityNeutral, 70);
+    assert.ok(Math.abs(fixed70.drift - 1.0) < 1e-6);
+
+    // Fixed neutral = 50 -> (85 - 50) / 50 * 2 = +1.4
+    const fixed50 = computeOvr(idol, { ...DEFAULT_CONFIG, driftNeutral: 50 });
+    assert.equal(fixed50.popularityNeutral, 50);
+    assert.ok(Math.abs(fixed50.drift - 1.4) < 1e-6);
+
+    // Fixed neutral clamps negative drift symmetrically at -driftMax
+    const lowPop = { ...makeIdol({}), popularity: 20 };
+    const clampedLow = computeOvr(lowPop, DEFAULT_CONFIG);
+    assert.equal(clampedLow.drift, -DEFAULT_CONFIG.driftMax);
+
+    // Catalog median mode (driftNeutral: null)
+    const popCtx = computePopularityContext([
+      { popularity: 76 },
+      { popularity: 86 },
+      { popularity: 87 },
+      { popularity: 97 },
+    ]);
+    assert.equal(popCtx.median, 86.5);
+    assert.equal(popCtx.halfSpan, 10.5);
+
+    const medCfg = { ...DEFAULT_CONFIG, driftNeutral: null };
+    const topMed = computeOvr({ ...idol, popularity: 97 }, medCfg, popCtx);
+    const botMed = computeOvr({ ...idol, popularity: 76 }, medCfg, popCtx);
+    assert.equal(topMed.popularityNeutral, 86.5);
+    assert.ok(Math.abs(topMed.drift - 2.0) < 1e-6);
+    assert.ok(Math.abs(botMed.drift - -2.0) < 1e-6);
+    assert.equal(ovrOf({ ...idol, popularity: 97 }, medCfg, popCtx), topMed.ovr);
+
+    // Disabled (driftMax = 0)
+    const offRes = computeOvr(idol, { ...DEFAULT_CONFIG, driftMax: 0 }, popCtx);
+    assert.equal(offRes.drift, 0);
   });
 
   test("rawOvr preserves unrounded precision while ovr stays rounded and clamped", () => {
-    const low = { ...makeIdol({}), popularity: 52 };
-    const high = { ...makeIdol({}), popularity: 58 };
+    const low = { ...makeIdol({}), popularity: 72 };
+    const high = { ...makeIdol({}), popularity: 74 };
     const lowRes = computeOvr(low, DEFAULT_CONFIG);
     const highRes = computeOvr(high, DEFAULT_CONFIG);
 

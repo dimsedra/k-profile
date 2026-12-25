@@ -12,7 +12,7 @@ import { cn } from "../utils/cn";
 
 export function Settings() {
   const {
-    config, setConfig, resetConfig,
+    config, setConfig, resetConfig, popularityContext,
     fieldDefs, addFieldDef, deleteFieldDef, isAdmin,
   } = useStore();
   const [activeRole, setActiveRole] = useState(ROLES[0].id);
@@ -97,6 +97,8 @@ export function Settings() {
   const [blendDraft, setBlendDraft] = useState({
     cumulativeWeight: config.cumulativeWeight,
     calibrationOffset: config.calibrationOffset,
+    driftMax: config.driftMax,
+    driftNeutral: config.driftNeutral,
   });
   const blendDirtyRef = useRef(false);
   const blendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,16 +117,25 @@ export function Settings() {
       setBlendDraft({
         cumulativeWeight: config.cumulativeWeight,
         calibrationOffset: config.calibrationOffset,
+        driftMax: config.driftMax,
+        driftNeutral: config.driftNeutral,
       });
     }
   }, [config]);
 
-  const persistBlend = (next: { cumulativeWeight: number; calibrationOffset: number }): Promise<void> => {
+  const persistBlend = (next: {
+    cumulativeWeight: number;
+    calibrationOffset: number;
+    driftMax: number;
+    driftNeutral: number | null;
+  }): Promise<void> => {
     const base = configRef.current;
     return setConfig({
       ...base,
       cumulativeWeight: next.cumulativeWeight,
       calibrationOffset: next.calibrationOffset,
+      driftMax: next.driftMax,
+      driftNeutral: next.driftNeutral,
     }).then((msg) => {
       if (msg) {
         setSaveError(msg);
@@ -132,12 +143,21 @@ export function Settings() {
         setBlendDraft({
           cumulativeWeight: configRef.current.cumulativeWeight,
           calibrationOffset: configRef.current.calibrationOffset,
+          driftMax: configRef.current.driftMax,
+          driftNeutral: configRef.current.driftNeutral,
         });
       }
     });
   };
 
-  const updateBlend = (patch: Partial<{ cumulativeWeight: number; calibrationOffset: number }>) => {
+  const updateBlend = (
+    patch: Partial<{
+      cumulativeWeight: number;
+      calibrationOffset: number;
+      driftMax: number;
+      driftNeutral: number | null;
+    }>
+  ) => {
     if (!guard()) return;
     const next = { ...blendDraftRef.current, ...patch };
     blendDraftRef.current = next;
@@ -561,22 +581,89 @@ export function Settings() {
         <Panel>
           <div className="flex items-baseline justify-between text-[13px]">
             <label htmlFor="drift" className="font-medium">Maximum drift</label>
-            <span className="tnum font-semibold">±{config.driftMax.toFixed(1)} pts</span>
+            <span className="tnum font-semibold">
+              {blendDraft.driftMax <= 0 ? "Off (0.0 pts)" : `±${blendDraft.driftMax.toFixed(1)} pts`}
+            </span>
           </div>
           <input
-            id="drift" type="range" min={0} max={4} step={0.5}
-            value={config.driftMax}
+            id="drift"
+            type="range"
+            min={0}
+            max={4}
+            step={0.5}
+            value={blendDraft.driftMax}
             disabled={!isAdmin}
-            onChange={(e) => {
-              if (!guard()) return;
-              void setConfig({ ...config, driftMax: Number(e.target.value) })
-                .then((msg) => msg && setSaveError(msg));
-            }}
+            onChange={(e) => updateBlend({ driftMax: Number(e.target.value) })}
             className="mt-1 w-full disabled:opacity-40"
           />
-          <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            Popularity of 50 pts is neutral. 100 pts adds the full bonus; 0 pts
-            subtracts it. Set to 0 to rate on craft alone.
+
+          <div className="mt-5 border-t border-line pt-4">
+            <div className="flex items-baseline justify-between text-[13px]">
+              <span className="font-medium">Neutral point</span>
+              <span className="tnum font-semibold">
+                {blendDraft.driftNeutral === null
+                  ? `Median (${popularityContext.median.toFixed(1)} pts)`
+                  : `Fixed (${blendDraft.driftNeutral} pts)`}
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={!isAdmin || blendDraft.driftMax <= 0}
+                onClick={() => updateBlend({ driftNeutral: blendDraft.driftNeutral ?? 70 })}
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-left text-[12px] transition-colors disabled:opacity-40",
+                  blendDraft.driftNeutral !== null
+                    ? "border-punch bg-punch-soft/40 font-semibold text-ink"
+                    : "border-line bg-paper text-mist hover:border-ink/30"
+                )}
+              >
+                Fixed (50–90)
+              </button>
+              <button
+                type="button"
+                disabled={!isAdmin || blendDraft.driftMax <= 0}
+                onClick={() => updateBlend({ driftNeutral: null })}
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-left text-[12px] transition-colors disabled:opacity-40",
+                  blendDraft.driftNeutral === null
+                    ? "border-punch bg-punch-soft/40 font-semibold text-ink"
+                    : "border-line bg-paper text-mist hover:border-ink/30"
+                )}
+              >
+                Catalog median
+              </button>
+            </div>
+
+            {blendDraft.driftNeutral !== null && (
+              <div className="mt-3">
+                <input
+                  id="driftNeutral"
+                  type="range"
+                  min={50}
+                  max={90}
+                  step={1}
+                  aria-label="Fixed neutral popularity"
+                  value={blendDraft.driftNeutral}
+                  disabled={!isAdmin || blendDraft.driftMax <= 0}
+                  onChange={(e) => updateBlend({ driftNeutral: Number(e.target.value) })}
+                  className="w-full disabled:opacity-40"
+                />
+                <div className="mt-1 flex justify-between text-[11px] text-mist tnum">
+                  <span>50</span>
+                  <span>70</span>
+                  <span>90</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <p className="mt-3 text-[12px] leading-relaxed text-mist">
+            {blendDraft.driftMax <= 0
+              ? "Set to 0 — popularity drift is off; overall ratings reflect craft alone."
+              : blendDraft.driftNeutral === null
+                ? `Centered on the live catalog median (${popularityContext.median.toFixed(1)} pts) — half the catalog gets a bonus and half gets a penalty.`
+                : `Popularity of ${blendDraft.driftNeutral} pts is neutral. 100 pts adds the full +${blendDraft.driftMax.toFixed(1)} bonus; lower scores drift down symmetrically.`}
           </p>
         </Panel>
       </div>

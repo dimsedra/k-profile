@@ -9,7 +9,7 @@ import { navigate } from "../router";
  * usable from the navbar on every page.
  */
 export function SearchBox() {
-  const { idols, config, groups, groupStats, groupMemberIds } = useStore();
+  const { idols, config, popularityContext, groups, groupStats, groupMemberIds } = useStore();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -20,11 +20,11 @@ export function SearchBox() {
     () =>
       q
         ? idols
-            .map((idol) => ({ idol, ovr: ovrOf(idol, config) }))
+            .map((idol) => ({ idol, ovr: ovrOf(idol, config, popularityContext) }))
             .filter(({ idol }) => idol.stageName.toLowerCase().includes(q))
             .slice(0, 6)
         : [],
-    [q, idols, config]
+    [q, idols, config, popularityContext]
   );
 
   const groupHits = useMemo(
