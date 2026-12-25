@@ -3,7 +3,7 @@ import { useStore } from "../store";
 import { OvrBadge, Panel, PhotoCard, Portrait, StatBar, statTone } from "../components/ui";
 import { SuggestInput } from "../components/SuggestInput";
 import { isExternalPhoto } from "../store";
-import { CATEGORIES, computeOvr, ovrOf, roleLabel, type CategoryKey, type EngineConfig, type Idol, type PopularityContext } from "../engine/ovr";
+import { CATEGORIES, computeOvr, displayRolesForIdol, type CategoryKey, type EngineConfig, type Idol, type PopularityContext } from "../engine/ovr";
 import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
@@ -430,23 +430,63 @@ export function GroupDetail({ id }: { id: number }) {
       </Panel>
 
       {stats ? (
-        <Panel className="mt-4" title="Combined stats (popularity-weighted)">
-          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            {CATEGORIES.map((c) => (
-              <StatBar key={c.key} label={c.label} value={stats.cats[c.key]} />
-            ))}
-          </div>
-          <p className="mt-3 text-[12px] leading-relaxed text-mist">
-            Each member pulls the group average with {""}
-            {stats.contributions
-              .map((ct) => {
-                const m = members.find((x) => x.id === ct.memberId);
-                return `${m?.stageName ?? "?"} ${ct.weightPct}%`;
-              })
-              .join(" · ")}
-            .
-          </p>
-        </Panel>
+        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_340px]">
+          <Panel
+            title={`Lineup synergy (${config.groupWeightMode === "equal" ? "equal stage/visual" : "popularity stage/visual"})`}
+          >
+            <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+              {CATEGORIES.map((c) => (
+                <StatBar key={c.key} label={c.label} value={stats.cats[c.key]} />
+              ))}
+            </div>
+            <p className="mt-3 text-[12px] leading-relaxed text-mist">
+              Vocal, Rap, and Dance use proportional Division-of-Labor with equal ensemble weights
+              (plus a 20% Bottom-25% precision sync floor on Dance). Stage &amp; Visual pull:{" "}
+              {stats.contributions
+                .map((ct) => {
+                  const m = members.find((x) => x.id === ct.memberId);
+                  return `${m?.stageName ?? "?"} ${ct.weightPct}%`;
+                })
+                .join(" · ")}
+              .
+            </p>
+          </Panel>
+          <Panel title="Lineup coverage">
+            <div className="space-y-2.5">
+              {stats.coverage.map((slot) => (
+                <a
+                  key={slot.domain}
+                  href={`#/idol/${slot.memberId}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-line bg-sleeve/40 px-3 py-2 text-[13px] transition-colors hover:border-ink/30"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-mist">
+                      {slot.roleTitle}
+                    </span>
+                    <span className="truncate font-semibold text-ink">{slot.stageName}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 tnum">
+                    <span className={cn("font-bold", statTone(slot.score))}>
+                      {Math.round(slot.score)}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded px-1.5 py-0.5 text-[10px] font-bold uppercase",
+                        slot.tier === "main"
+                          ? "bg-punch-soft text-punch"
+                          : slot.tier === "lead"
+                            ? "bg-holo-soft text-holo"
+                            : "bg-line text-mist"
+                      )}
+                    >
+                      {slot.tier}
+                    </span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </Panel>
+        </div>
       ) : (
         <Panel className="mt-4" title="No members yet">
           <p className="text-[14px] text-mist">
@@ -465,9 +505,18 @@ export function GroupDetail({ id }: { id: number }) {
         <>
           <h2 className="mt-10 font-display text-[16px] font-semibold">Members</h2>
           <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-            {members.map((m) => (
-              <PhotoCard key={m.id} idol={m} ovr={ovrOf(m, config, popularityContext)} href={`#/idol/${m.id}`} />
-            ))}
+            {members.map((m) => {
+              const b = computeOvr(m, config, popularityContext);
+              return (
+                <PhotoCard
+                  key={m.id}
+                  idol={m}
+                  ovr={b.ovr}
+                  roleChips={displayRolesForIdol(m, b).chips}
+                  href={`#/idol/${m.id}`}
+                />
+              );
+            })}
           </div>
           <MemberTable members={members} config={config} popularityContext={popularityContext} />
         </>
@@ -492,14 +541,14 @@ const MEMBER_COLUMNS: { key: MemberSortKey; label: string; numeric?: boolean }[]
 ];
 
 function memberValue(
-  row: { idol: Idol; cats: Record<CategoryKey, number>; rawOvr: number; ovr: number; archetype: string },
+  row: { idol: Idol; cats: Record<CategoryKey, number>; rawOvr: number; ovr: number; primaryRole: string; archetype: string },
   key: MemberSortKey
 ): string | number {
   switch (key) {
     case "name":
       return row.idol.stageName.toLowerCase();
     case "role":
-      return roleLabel(row.idol.roles[0] ?? "");
+      return row.primaryRole.toLowerCase();
     case "archetype":
       return row.archetype.toLowerCase();
     case "pop":
@@ -526,7 +575,14 @@ function MemberTable({
     () =>
       members.map((idol) => {
         const b = computeOvr(idol, config, popularityContext);
-        return { idol, cats: b.cats, rawOvr: b.rawOvr, ovr: b.ovr, archetype: b.archetype.title };
+        return {
+          idol,
+          cats: b.cats,
+          rawOvr: b.rawOvr,
+          ovr: b.ovr,
+          primaryRole: displayRolesForIdol(idol, b).primaryLabel,
+          archetype: b.archetype.title,
+        };
       }),
     [members, config, popularityContext]
   );
@@ -598,7 +654,7 @@ function MemberTable({
                 </div>
               </td>
               <td className="sticky left-[52px] z-10 bg-paper px-2 py-1.5 text-center font-semibold shadow-[1px_0_0_var(--color-line)] group-hover:bg-sleeve sm:px-3 sm:py-2">{row.idol.stageName}</td>
-              <td className="px-2 py-1.5 text-center sm:px-3 sm:py-2">{roleLabel(row.idol.roles[0] ?? "")}</td>
+              <td className="px-2 py-1.5 text-center sm:px-3 sm:py-2">{row.primaryRole}</td>
               <td className="whitespace-nowrap px-2 py-1.5 text-center sm:px-3 sm:py-2">{row.archetype}</td>
               {(["vocal", "rap", "dance", "stage", "visual"] as const).map((k) => (
                 <td key={k} className={cn("tnum px-2 py-1.5 text-center sm:px-3 sm:py-2", statTone(row.cats[k]))}>

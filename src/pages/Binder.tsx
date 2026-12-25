@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useStore } from "../store";
-import { computeOvr } from "../engine/ovr";
+import { computeOvr, displayRolesForIdol } from "../engine/ovr";
 import { PhotoCard, SearchInput } from "../components/ui";
 
 export function Binder() {
@@ -12,7 +12,7 @@ export function Binder() {
       idols
         .map((idol) => {
           const b = computeOvr(idol, config, popularityContext);
-          return { idol, rawOvr: b.rawOvr, ovr: b.ovr };
+          return { idol, rawOvr: b.rawOvr, ovr: b.ovr, roleChips: displayRolesForIdol(idol, b).chips };
         })
         .sort((a, b) => b.rawOvr - a.rawOvr || a.idol.id - b.idol.id),
     [idols, config, popularityContext]
@@ -85,8 +85,8 @@ export function Binder() {
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-          {visible.map(({ idol, ovr }) => (
-            <PhotoCard key={idol.id} idol={idol} ovr={ovr} href={`#/idol/${idol.id}`} />
+          {visible.map(({ idol, ovr, roleChips }) => (
+            <PhotoCard key={idol.id} idol={idol} ovr={ovr} roleChips={roleChips} href={`#/idol/${idol.id}`} />
           ))}
         </div>
       )}

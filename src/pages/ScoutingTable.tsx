@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import {
-  ARCHETYPES,
   CATEGORIES,
   computeOvr,
-  roleLabel,
+  displayRolesForIdol,
   ROLES,
   type CategoryKey,
   type Idol,
@@ -18,6 +17,7 @@ type Row = {
   cats: Record<CategoryKey, number>;
   rawOvr: number;
   ovr: number;
+  primaryRole: string;
   archetype: string;
   archetypeKey: string;
 };
@@ -51,7 +51,7 @@ function valueOf(row: Row, key: SortKey): string | number {
     case "group": return row.idol.group.toLowerCase();
     case "gender": return row.idol.gender;
     case "gen": return row.idol.generation;
-    case "role": return roleLabel(row.idol.roles[0] ?? "");
+    case "role": return row.primaryRole.toLowerCase();
     case "archetype": return row.archetype.toLowerCase();
     case "vocal": case "rap": case "dance": case "stage": case "visual":
       return row.cats[key];
@@ -63,10 +63,6 @@ function valueOf(row: Row, key: SortKey): string | number {
 const CATEGORIES_KEYS = ["vocal", "rap", "dance", "stage", "visual"] as const;
 
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r.id, label: r.label }));
-
-const ARCHETYPE_OPTIONS = Object.entries(ARCHETYPES)
-  .map(([key, def]) => ({ value: key, label: def.title }))
-  .sort((a, b) => a.label.localeCompare(b.label));
 
 const ATTR_OPTIONS = CATEGORIES.flatMap((c) =>
   c.subs.map((s) => ({ key: s.key, label: `${c.label} · ${s.label}` }))
@@ -242,12 +238,21 @@ export function ScoutingTable() {
           cats: b.cats,
           rawOvr: b.rawOvr,
           ovr: b.ovr,
+          primaryRole: displayRolesForIdol(idol, b).primaryLabel,
           archetype: b.archetype.title,
           archetypeKey: b.archetype.key,
         };
       }),
     [idols, config, popularityContext]
   );
+
+  const archetypeOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const r of rows) seen.set(r.archetypeKey, r.archetype);
+    return [...seen.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [rows]);
 
   const visible = useMemo(() => {
     let out = rows;
@@ -405,9 +410,9 @@ export function ScoutingTable() {
                 label="Archetype"
                 placeholder="Type to filter archetypes…"
                 emptyNoun="archetypes"
-                options={ARCHETYPE_OPTIONS}
+                options={archetypeOptions}
                 selected={filters.archetypes}
-                maxSuggestions={ARCHETYPE_OPTIONS.length}
+                maxSuggestions={archetypeOptions.length}
                 onToggle={(key) =>
                   setFilters((f) => ({ ...f, archetypes: toggleIn(f.archetypes, key) }))
                 }
@@ -670,7 +675,7 @@ export function ScoutingTable() {
                 <td className="px-2 py-1.5 text-center text-mist sm:py-2">{row.idol.group}</td>
                 <td className="px-2 py-1.5 text-center text-mist sm:py-2">{row.idol.gender}</td>
                 <td className="tnum px-2 py-1.5 text-center text-mist sm:py-2">{row.idol.generation}</td>
-                <td className="px-2 py-1.5 text-center sm:py-2">{roleLabel(row.idol.roles[0] ?? "")}</td>
+                <td className="px-2 py-1.5 text-center sm:py-2">{row.primaryRole}</td>
                 <td className="whitespace-nowrap px-2 py-1.5 text-center sm:py-2">{row.archetype}</td>
                 {(["vocal", "rap", "dance", "stage", "visual"] as const).map((k) => (
                   <td key={k} className={cn("tnum px-2 py-1.5 text-center sm:py-2", statTone(row.cats[k]))}>

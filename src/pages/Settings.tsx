@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
-import {
-  CATEGORIES,
-  NON_SCORING_ROLES,
-  ROLES,
-  roleLabel,
-  type CategoryKey,
-} from "../engine/ovr";
+import { CATEGORIES, DOMAIN_MAIN_GATES, type CategoryKey } from "../engine/ovr";
 import { Panel } from "../components/ui";
 import { cn } from "../utils/cn";
 
@@ -15,7 +9,6 @@ export function Settings() {
     config, setConfig, resetConfig, popularityContext,
     fieldDefs, addFieldDef, deleteFieldDef, isAdmin,
   } = useStore();
-  const [activeRole, setActiveRole] = useState(ROLES[0].id);
   const [saveError, setSaveError] = useState("");
   const [newField, setNewField] = useState("");
   const [saving, setSaving] = useState(false);
@@ -29,31 +22,14 @@ export function Settings() {
     return true;
   };
 
-  /* ----- zero-sum shares: every group always totals exactly 100% ------ */
-  /* Sliders move a local draft instantly (fully dynamic thumbs); the draft  */
-  /* persists to Supabase 600 ms after the last change (no per-pixel writes). */
-
   type Shares = Record<string, number>;
-
   const subGroup = (cat: CategoryKey) => `sub:${cat}`;
-  const roleGroup = (roleId: string) => `role:${roleId}`;
 
-  /** Rebuild the fixed 5-category record from loose share data. */
-  const toCatRecord = (g: Shares): Record<CategoryKey, number> => ({
-    vocal: g.vocal ?? 0,
-    rap: g.rap ?? 0,
-    dance: g.dance ?? 0,
-    stage: g.stage ?? 0,
-    visual: g.visual ?? 0,
-  });
-
-  /** Scale any weight map to whole-percent shares totalling exactly 100. */
   const normalizeShares = (vals: Record<string, number>): Shares => {
     const keys = Object.keys(vals);
     if (keys.length === 0) return {};
     const total = keys.reduce((s, k) => s + (vals[k] ?? 0), 0);
     if (total <= 0) {
-      // Degenerate (all zero): split evenly so sliders stay usable.
       const each = Math.floor(100 / keys.length);
       const out: Shares = {};
       let rest = 100;
@@ -82,8 +58,6 @@ export function Settings() {
     const out: Record<string, Shares> = {};
     for (const cat of CATEGORIES)
       out[subGroup(cat.key)] = normalizeShares(cfg.subWeights[cat.key] ?? {});
-    for (const r of ROLES)
-      out[roleGroup(r.id)] = normalizeShares(cfg.roleMatrix[r.id] ?? {});
     return out;
   };
 
@@ -94,55 +68,40 @@ export function Settings() {
   const configRef = useRef(config);
   configRef.current = config;
 
-  const [blendDraft, setBlendDraft] = useState({
-    cumulativeWeight: config.cumulativeWeight,
-    calibrationOffset: config.calibrationOffset,
+  const [driftDraft, setDriftDraft] = useState({
     driftMax: config.driftMax,
     driftNeutral: config.driftNeutral,
   });
-  const blendDirtyRef = useRef(false);
-  const blendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const blendDraftRef = useRef(blendDraft);
-  blendDraftRef.current = blendDraft;
+  const driftDirtyRef = useRef(false);
+  const driftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const driftDraftRef = useRef(driftDraft);
+  driftDraftRef.current = driftDraft;
 
   useEffect(() => {
     localRef.current = local;
   }, [local]);
 
-  // External config changes (load, reset, another tab) re-sync the draft —
-  // but never while the user is mid-drag.
   useEffect(() => {
     if (!dirtyRef.current) setLocal(buildLocal(config));
-    if (!blendDirtyRef.current) {
-      setBlendDraft({
-        cumulativeWeight: config.cumulativeWeight,
-        calibrationOffset: config.calibrationOffset,
+    if (!driftDirtyRef.current) {
+      setDriftDraft({
         driftMax: config.driftMax,
         driftNeutral: config.driftNeutral,
       });
     }
   }, [config]);
 
-  const persistBlend = (next: {
-    cumulativeWeight: number;
-    calibrationOffset: number;
-    driftMax: number;
-    driftNeutral: number | null;
-  }): Promise<void> => {
+  const persistDrift = (next: { driftMax: number; driftNeutral: number | null }): Promise<void> => {
     const base = configRef.current;
     return setConfig({
       ...base,
-      cumulativeWeight: next.cumulativeWeight,
-      calibrationOffset: next.calibrationOffset,
       driftMax: next.driftMax,
       driftNeutral: next.driftNeutral,
     }).then((msg) => {
       if (msg) {
         setSaveError(msg);
-        blendDirtyRef.current = false;
-        setBlendDraft({
-          cumulativeWeight: configRef.current.cumulativeWeight,
-          calibrationOffset: configRef.current.calibrationOffset,
+        driftDirtyRef.current = false;
+        setDriftDraft({
           driftMax: configRef.current.driftMax,
           driftNeutral: configRef.current.driftNeutral,
         });
@@ -150,58 +109,24 @@ export function Settings() {
     });
   };
 
-  const updateBlend = (
-    patch: Partial<{
-      cumulativeWeight: number;
-      calibrationOffset: number;
-      driftMax: number;
-      driftNeutral: number | null;
-    }>
-  ) => {
+  const updateDrift = (patch: Partial<{ driftMax: number; driftNeutral: number | null }>) => {
     if (!guard()) return;
-    const next = { ...blendDraftRef.current, ...patch };
-    blendDraftRef.current = next;
-    setBlendDraft(next);
-    blendDirtyRef.current = true;
+    const next = { ...driftDraftRef.current, ...patch };
+    driftDraftRef.current = next;
+    setDriftDraft(next);
+    driftDirtyRef.current = true;
     setSaving(true);
-    if (blendTimerRef.current) clearTimeout(blendTimerRef.current);
-    blendTimerRef.current = setTimeout(() => {
-      blendTimerRef.current = null;
-      blendDirtyRef.current = false;
-      void persistBlend(blendDraftRef.current).then(() => setSaving(false));
+    if (driftTimerRef.current) clearTimeout(driftTimerRef.current);
+    driftTimerRef.current = setTimeout(() => {
+      driftTimerRef.current = null;
+      driftDirtyRef.current = false;
+      void persistDrift(driftDraftRef.current).then(() => setSaving(false));
     }, 600);
   };
 
-  // Flush a pending debounced save on unmount — otherwise dragging a
-  // slider and navigating away within the debounce window silently drops it.
-  useEffect(
-    () => () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (dirtyRef.current && localRef.current) {
-        dirtyRef.current = false;
-        void persistShares(localRef.current).then(() => setSaving(false));
-      }
-      if (blendTimerRef.current) clearTimeout(blendTimerRef.current);
-      if (blendDirtyRef.current) {
-        blendDirtyRef.current = false;
-        void persistBlend(blendDraftRef.current).then(() => setSaving(false));
-      }
-    },
-    []
-  );
-
-  /** Canonical keys for a group; used to self-heal malformed data. */
   const canonicalKeys = (group: string): string[] | null => {
-    if (group.startsWith("sub:")) {
-      const cat = CATEGORIES.find((c) => subGroup(c.key) === group);
-      return cat ? cat.subs.map((s) => s.key) : null;
-    }
-    if (group.startsWith("role:")) {
-      return ROLES.some((r) => roleGroup(r.id) === group)
-        ? ["vocal", "rap", "dance", "stage", "visual"]
-        : null;
-    }
-    return null;
+    const cat = CATEGORIES.find((c) => subGroup(c.key) === group);
+    return cat ? cat.subs.map((s) => s.key) : null;
   };
 
   const groupKeysOk = (group: string, g: Shares): boolean => {
@@ -218,15 +143,9 @@ export function Settings() {
     const subWeights = { ...base.subWeights };
     for (const cat of CATEGORIES) {
       const g = next[subGroup(cat.key)];
-      // Never persist a malformed group — this is what once poisoned the DB.
       if (g && groupKeysOk(subGroup(cat.key), g)) subWeights[cat.key] = { ...g };
     }
-    const roleMatrix = { ...base.roleMatrix };
-    for (const r of ROLES) {
-      const g = next[roleGroup(r.id)];
-      if (g && groupKeysOk(roleGroup(r.id), g)) roleMatrix[r.id] = toCatRecord(g);
-    }
-    return setConfig({ ...base, subWeights, roleMatrix }).then((msg) => {
+    return setConfig({ ...base, subWeights }).then((msg) => {
       if (msg) {
         setSaveError(msg);
         dirtyRef.current = false;
@@ -235,7 +154,22 @@ export function Settings() {
     });
   };
 
-  /** Set one share; the remainder is redistributed proportionally. */
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (dirtyRef.current && localRef.current) {
+        dirtyRef.current = false;
+        void persistShares(localRef.current).then(() => setSaving(false));
+      }
+      if (driftTimerRef.current) clearTimeout(driftTimerRef.current);
+      if (driftDirtyRef.current) {
+        driftDirtyRef.current = false;
+        void persistDrift(driftDraftRef.current).then(() => setSaving(false));
+      }
+    },
+    []
+  );
+
   const setShare = (group: string, key: string, v: number) => {
     if (!guard()) return;
     v = Math.max(0, Math.min(100, Math.round(v)));
@@ -244,162 +178,160 @@ export function Settings() {
       let cur = base[group] ?? {};
       let keys = Object.keys(cur);
       if (!keys.includes(key)) {
-        // Shape mismatch (e.g. a malformed row): rebuild the group with
-        // canonical keys and an even split instead of ignoring the drag.
         const canon = canonicalKeys(group);
         if (!canon || canon.length < 2 || !canon.includes(key)) return base;
-        const each = 100 / canon.length;
-        cur = Object.fromEntries(canon.map((k) => [k, each]));
+        cur = normalizeShares(Object.fromEntries(canon.map((k) => [k, 1])));
         keys = canon;
       }
       const others = keys.filter((k) => k !== key);
-      const rest = 100 - v;
-      const sumOthers = others.reduce((s, k) => s + cur[k], 0);
-      const raws = others.map((k) =>
-        sumOthers > 0 ? (cur[k] / sumOthers) * rest : rest / others.length
-      );
-      // Largest remainder: floors first, leftover points to biggest fractions.
-      const floors = raws.map(Math.floor);
-      let assigned = v + floors.reduce((s, f) => s + f, 0);
-      const order = raws
-        .map((r, i) => ({ i, frac: r - floors[i] }))
-        .sort((a, b) => b.frac - a.frac);
-      let k = 0;
-      while (assigned < 100 && order.length > 0) {
-        floors[order[k % order.length].i] += 1;
-        assigned += 1;
-        k += 1;
+      const rem = 100 - v;
+      const otherSum = others.reduce((s, k) => s + (cur[k] ?? 0), 0);
+      const next: Shares = { [key]: v };
+      if (otherSum <= 0) {
+        const each = Math.floor(rem / others.length);
+        let left = rem;
+        others.forEach((k, i) => {
+          next[k] = i === others.length - 1 ? left : each;
+          left -= next[k];
+        });
+      } else {
+        const raws = others.map((k) => ((cur[k] ?? 0) / otherSum) * rem);
+        const floors = raws.map(Math.floor);
+        let assigned = floors.reduce((s, f) => s + f, 0);
+        const order = raws
+          .map((r, i) => ({ i, frac: r - floors[i] }))
+          .sort((a, b) => b.frac - a.frac);
+        let idx = 0;
+        while (assigned < rem) {
+          floors[order[idx % order.length].i] += 1;
+          assigned += 1;
+          idx += 1;
+        }
+        others.forEach((k, i) => (next[k] = floors[i]));
       }
-      const out: Shares = { [key]: v };
-      others.forEach((k2, i) => {
-        out[k2] = floors[i];
-      });
-      return { ...base, [group]: out };
+      const updated = { ...base, [group]: next };
+      localRef.current = updated;
+      dirtyRef.current = true;
+      setSaving(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        dirtyRef.current = false;
+        void persistShares(updated).then(() => setSaving(false));
+      }, 600);
+      return updated;
     });
-    dirtyRef.current = true;
-    setSaving(true);
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      dirtyRef.current = false;
-      if (localRef.current) void persistShares(localRef.current).then(() => setSaving(false));
-    }, 600);
   };
 
   const sharesOf = (group: string): Shares =>
-    (local ?? buildLocal(configRef.current))[group] ?? {};
+    local?.[group] ?? buildLocal(config)[group] ?? {};
+
+  const handleAddField = async () => {
+    if (!guard()) return;
+    const msg = await addFieldDef(newField);
+    if (msg) setSaveError(msg);
+    else setNewField("");
+  };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold">Rating engine</h1>
-          <p className="mt-1 max-w-lg text-[13px] leading-relaxed text-mist">
-            Every group of weights always totals 100% — push one slider up
-            and the rest slide down automatically. Changes save on pause and
-            apply to the whole database immediately.
+          <h1 className="font-display text-2xl font-bold">A&amp;R Engine Settings</h1>
+          <p className="mt-1 text-[13px] text-mist">
+            Calibrate pillar display weights, popularity drift, and group weighting across the catalog.
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {saving && <span className="text-[12px] text-mist">Saving…</span>}
           {isAdmin && (
-            <span className="tnum text-[12px] text-mist">
-              {saving ? "Saving…" : "All changes saved"}
-            </span>
+            <button
+              onClick={() => {
+                if (timerRef.current) clearTimeout(timerRef.current);
+                if (driftTimerRef.current) clearTimeout(driftTimerRef.current);
+                dirtyRef.current = false;
+                driftDirtyRef.current = false;
+                setSaving(false);
+                void resetConfig().then((msg) => msg && setSaveError(msg));
+              }}
+              className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-mist hover:text-punch"
+            >
+              Reset defaults
+            </button>
           )}
-          <button
-            onClick={() => {
-              if (!guard()) return;
-              void resetConfig().then((msg) => msg && setSaveError(msg));
-            }}
-            disabled={!isAdmin}
-            className="rounded-lg border border-line bg-paper px-3 py-1.5 text-[13px] font-medium text-mist hover:text-ink disabled:opacity-50"
-          >
-            Reset weights to defaults
-          </button>
         </div>
       </div>
+
       {!isAdmin && (
-        <p className="mt-4 rounded-lg bg-punch-soft px-3 py-2 text-[13px] font-medium text-punch">
-          Read-only — <a href="#/login" className="underline">sign in as admin</a> to tune the engine.
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sleeve px-4 py-3 text-[13px]">
+          <span className="text-mist">
+            Read-only — sign in as admin to adjust the rating engine.
+          </span>
+          <a href="#/login" className="font-semibold text-punch hover:underline">
+            Admin sign in →
+          </a>
+        </div>
       )}
+
       {saveError && (
-        <p role="alert" className="mt-4 rounded-lg bg-punch-soft px-3 py-2 text-[13px] font-medium text-punch">
+        <p role="alert" className="mt-4 rounded-xl bg-punch-soft px-4 py-2.5 text-[13px] font-medium text-punch">
           {saveError}
         </p>
       )}
 
-      {/* Custom fields — one global set for every idol */}
-      <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Custom profile fields
-      </h2>
+      {/* Custom profile fields */}
+      <h2 className="mt-8 font-display text-[16px] font-semibold">Custom profile fields</h2>
       <p className="mt-1 text-[13px] text-mist">
-        These fields appear on every idol sheet. Values are filled per idol in the form.
+        Fields defined here appear on every idol&apos;s Profile panel and edit form.
       </p>
-      <div className="mt-4 max-w-md">
-        <Panel>
-          {fieldDefs.length === 0 ? (
-            <p className="text-[13px] text-mist">No custom fields yet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {fieldDefs.map((d) => (
-                <li key={d.id} className="flex items-center gap-2 rounded-lg bg-sleeve px-3 py-2">
-                  <span className="text-[14px] font-medium">{d.label}</span>
-                  {isAdmin && (
-                    <button
-                      onClick={() => void deleteFieldDef(d.id).then((msg) => msg && setSaveError(msg))}
-                      aria-label={`Remove field ${d.label}`}
-                      className="ml-auto rounded-md border border-line bg-paper px-2 py-0.5 text-[12px] text-mist hover:text-punch"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {isAdmin && (
-            <div className="mt-3 flex gap-2">
-              <input
-                value={newField}
-                onChange={(e) => setNewField(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && newField.trim()) {
-                    void addFieldDef(newField).then((msg) => {
-                      if (msg) setSaveError(msg);
-                      else setNewField("");
-                    });
-                  }
-                }}
-                placeholder="New field name, e.g. MBTI"
-                aria-label="New custom field name"
-                className="w-full rounded-lg border border-line bg-paper px-3 py-1.5 text-[14px] placeholder:text-mist/60 focus:border-ink/40"
-              />
-              <button
-                onClick={() =>
-                  void addFieldDef(newField).then((msg) => {
-                    if (msg) setSaveError(msg);
-                    else setNewField("");
-                  })
-                }
-                className="shrink-0 rounded-lg bg-punch/10 px-3 py-1.5 text-[13px] font-semibold text-punch hover:bg-punch hover:text-white"
-              >
-                + Add
-              </button>
-            </div>
-          )}
-        </Panel>
-      </div>
+      <Panel className="mt-4">
+        {fieldDefs.length === 0 ? (
+          <p className="text-[13px] text-mist">No custom fields yet.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {fieldDefs.map((f) => (
+              <li key={f.id} className="flex items-center justify-between py-2 text-[14px]">
+                <span className="font-medium">{f.label}</span>
+                {isAdmin && (
+                  <button
+                    onClick={() => void deleteFieldDef(f.id).then((m) => m && setSaveError(m))}
+                    className="text-[12px] font-medium text-mist hover:text-punch"
+                  >
+                    Remove
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {isAdmin && (
+          <div className="mt-4 flex gap-2 border-t border-line pt-4">
+            <input
+              value={newField}
+              onChange={(e) => setNewField(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void handleAddField()}
+              placeholder="e.g. MBTI, Height, Nationality…"
+              aria-label="New custom field label"
+              className="flex-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-[14px] placeholder:text-mist/60 focus:border-ink/40"
+            />
+            <button
+              onClick={() => void handleAddField()}
+              className="rounded-lg bg-ink px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-ink/90"
+            >
+              Add field
+            </button>
+          </div>
+        )}
+      </Panel>
 
-      {/* Tier 1 — sub-attribute weights */}
+      {/* Layer 1 — sub-attribute weights */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Tier 1 — attribute roll-up
+        Layer 1 — pillar display weights (80% base + 20% signature peak)
       </h2>
       <p className="mt-1 text-[13px] text-mist">
-        How much each atomic attribute counts inside its parent category.
-        Each category always totals 100% — push one slider up and the rest
-        slide down on their own.
+        Shares always sum to 100% per category. Pillar display scores blend 80% weighted base with 20% highest sub-attribute.
       </p>
-      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
         {CATEGORIES.map((cat) => {
           const shares = sharesOf(subGroup(cat.key));
           return (
@@ -410,9 +342,7 @@ export function Settings() {
                   return (
                     <div key={sub.key}>
                       <div className="flex items-baseline justify-between text-[13px]">
-                        <label htmlFor={`w-${sub.key}`} className="font-medium">
-                          {sub.label}
-                        </label>
+                        <label htmlFor={`w-${sub.key}`} className="text-mist">{sub.label}</label>
                         <span className="tnum font-semibold">{w}%</span>
                       </div>
                       <input
@@ -431,158 +361,44 @@ export function Settings() {
         })}
       </div>
 
-      {/* Tier 2 — role matrix + synergy & cumulative blend */}
+      {/* Layer 2 & 3 — A&R Scouting Architecture reference */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Tier 2 — role archetypes & cumulative blend
+        Layers 2 &amp; 3 — A&amp;R scouting model (read-only reference)
       </h2>
-      <p className="mt-1 text-[13px] text-mist">
-        Each role weighs the five categories differently — and always totals
-        100%. The best role from each of the 5 families combines via smooth role
-        synergy, then blends with the 5-pillar cumulative average. The Leader
-        tag is display-only and never enters the math.
-      </p>
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
-        <Panel>
-          <div className="flex flex-wrap gap-1.5">
-            {ROLES.filter((r) => !NON_SCORING_ROLES.includes(r.id)).map((r) => (
-              <button
-                key={r.id}
-                onClick={() => setActiveRole(r.id)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors",
-                  activeRole === r.id
-                    ? "bg-ink text-white"
-                    : "bg-sleeve text-mist hover:text-ink"
-                )}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-5 space-y-3">
-            {CATEGORIES.map((cat) => {
-              const w = sharesOf(roleGroup(activeRole))[cat.key] ?? 0;
-              return (
-                <div key={cat.key} className="flex items-center gap-4">
-                  <label
-                    htmlFor={`rm-${cat.key}`}
-                    className="w-32 shrink-0 text-[13px] font-medium"
-                  >
-                    {cat.label}
-                  </label>
-                  <input
-                    id={`rm-${cat.key}`}
-                    type="range" min={0} max={100} value={w}
-                    disabled={!isAdmin}
-                    onChange={(e) => setShare(roleGroup(activeRole), cat.key, Number(e.target.value))}
-                    className="flex-1 disabled:opacity-40"
-                  />
-                  <span className="tnum w-12 text-right text-[13px] font-semibold">
-                    {w}%
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-4 text-[12px] text-mist">
-            Editing the {roleLabel(activeRole)} archetype re-rates every idol holding that role.
-          </p>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Panel title="Zero-offset A&R OVR composition">
+          <ul className="space-y-2 text-[13px] text-mist">
+            <li className="flex justify-between"><span>Peak Weapon (best of 5 domains)</span><span className="tnum font-semibold text-ink">35%</span></li>
+            <li className="flex justify-between"><span>Best Craft (Vocal / Rap / Dance)</span><span className="tnum font-semibold text-ink">30%</span></li>
+            <li className="flex justify-between"><span>Star Aura (55% Stage + 45% Visual)</span><span className="tnum font-semibold text-ink">20%</span></li>
+            <li className="flex justify-between"><span>Live Floor (Stability + Precision)</span><span className="tnum font-semibold text-ink">15%</span></li>
+            <li className="flex justify-between border-t border-line pt-2"><span>Lineup Flex Bonus (&gt;87 secondary)</span><span className="tnum font-semibold text-ink">+0 to +2.5</span></li>
+          </ul>
         </Panel>
-
-        <Panel title="Role synergy & cumulative blend">
-          <div className="flex items-baseline justify-between text-[13px]">
-            <label htmlFor="cumulativeWeight" className="font-medium">
-              Cumulative 5-pillar share
-            </label>
-            <span className="tnum font-semibold">
-              {Math.round((1 - blendDraft.cumulativeWeight) * 100)}% Role /{" "}
-              {Math.round(blendDraft.cumulativeWeight * 100)}% Cumulative
-            </span>
-          </div>
-          <input
-            id="cumulativeWeight"
-            type="range"
-            min={0}
-            max={0.5}
-            step={0.05}
-            value={blendDraft.cumulativeWeight}
-            disabled={!isAdmin}
-            onChange={(e) => updateBlend({ cumulativeWeight: Number(e.target.value) })}
-            className="mt-1 w-full disabled:opacity-40"
-          />
-          <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            Blends smooth role synergy across all 5 role families with the
-            unweighted 5-pillar average. Lower values favor pure specialists;
-            higher values reward complete all-rounders. Raising any stat never
-            lowers OVR.
-          </p>
-
-          <div className="mt-4 space-y-1.5">
-            <div className="flex items-center gap-2 text-[12px]">
-              <span className="w-24 text-mist">Role synergy</span>
-              <div className="h-1.5 flex-1 rounded-full bg-line">
-                <div
-                  className="h-full rounded-full bg-holo"
-                  style={{ width: `${Math.round((1 - blendDraft.cumulativeWeight) * 100)}%` }}
-                />
-              </div>
-              <span className="tnum w-10 text-right text-mist">
-                {Math.round((1 - blendDraft.cumulativeWeight) * 100)}%
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-[12px]">
-              <span className="w-24 text-mist">Cumulative</span>
-              <div className="h-1.5 flex-1 rounded-full bg-line">
-                <div
-                  className="h-full rounded-full bg-punch"
-                  style={{ width: `${Math.round(blendDraft.cumulativeWeight * 100)}%` }}
-                />
-              </div>
-              <span className="tnum w-10 text-right text-mist">
-                {Math.round(blendDraft.cumulativeWeight * 100)}%
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-5 border-t border-line pt-4">
-            <div className="flex items-baseline justify-between text-[13px]">
-              <label htmlFor="calibrationOffset" className="font-medium">
-                Calibration offset
-              </label>
-              <span className="tnum font-semibold">
-                {blendDraft.calibrationOffset >= 0 ? "+" : ""}
-                {blendDraft.calibrationOffset.toFixed(2)} pts
-              </span>
-            </div>
-            <input
-              id="calibrationOffset"
-              type="range"
-              min={-2}
-              max={2}
-              step={0.05}
-              value={blendDraft.calibrationOffset}
-              disabled={!isAdmin}
-              onChange={(e) => updateBlend({ calibrationOffset: Number(e.target.value) })}
-              className="mt-1 w-full disabled:opacity-40"
-            />
-            <p className="mt-2 text-[12px] leading-relaxed text-mist">
-              Shifts every idol&apos;s craft score uniformly to tighten or loosen
-              the 90+ holo tier without changing relative rankings.
-            </p>
-          </div>
+        <Panel title="Domain Main / Archetype gates">
+          <ul className="space-y-2 text-[13px] text-mist">
+            {(["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).map((d) => (
+              <li key={d} className="flex justify-between">
+                <span className="capitalize">{d}</span>
+                <span className="tnum font-semibold text-ink">
+                  Main ≥ {DOMAIN_MAIN_GATES[d]} · Lead ≥ {DOMAIN_MAIN_GATES[d] - 6}
+                </span>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
 
-      {/* Tier 3 — drift */}
+      {/* Layer 4 — Popularity Drift */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Tier 3 — popularity drift
+        Layer 4 — popularity drift (market buzz)
       </h2>
       <div className="mt-4 max-w-md">
         <Panel>
           <div className="flex items-baseline justify-between text-[13px]">
             <label htmlFor="drift" className="font-medium">Maximum drift</label>
             <span className="tnum font-semibold">
-              {blendDraft.driftMax <= 0 ? "Off (0.0 pts)" : `±${blendDraft.driftMax.toFixed(1)} pts`}
+              {driftDraft.driftMax <= 0 ? "Off (Pure Scout Mode)" : `±${driftDraft.driftMax.toFixed(1)} pts`}
             </span>
           </div>
           <input
@@ -591,42 +407,42 @@ export function Settings() {
             min={0}
             max={4}
             step={0.5}
-            value={blendDraft.driftMax}
+            value={driftDraft.driftMax}
             disabled={!isAdmin}
-            onChange={(e) => updateBlend({ driftMax: Number(e.target.value) })}
+            onChange={(e) => updateDrift({ driftMax: Number(e.target.value) })}
             className="mt-1 w-full disabled:opacity-40"
           />
 
           <div className="mt-5 border-t border-line pt-4">
             <div className="flex items-baseline justify-between text-[13px]">
-              <span className="font-medium">Neutral point</span>
+              <span className="font-medium">Neutral anchor</span>
               <span className="tnum font-semibold">
-                {blendDraft.driftNeutral === null
+                {driftDraft.driftNeutral === null
                   ? `Median (${popularityContext.median.toFixed(1)} pts)`
-                  : `Fixed (${blendDraft.driftNeutral} pts)`}
+                  : `Fixed (${driftDraft.driftNeutral} pts)`}
               </span>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                disabled={!isAdmin || blendDraft.driftMax <= 0}
-                onClick={() => updateBlend({ driftNeutral: blendDraft.driftNeutral ?? 70 })}
+                disabled={!isAdmin || driftDraft.driftMax <= 0}
+                onClick={() => updateDrift({ driftNeutral: driftDraft.driftNeutral ?? 85 })}
                 className={cn(
                   "rounded-lg border px-3 py-2 text-left text-[12px] transition-colors disabled:opacity-40",
-                  blendDraft.driftNeutral !== null
+                  driftDraft.driftNeutral !== null
                     ? "border-punch bg-punch-soft/40 font-semibold text-ink"
                     : "border-line bg-paper text-mist hover:border-ink/30"
                 )}
               >
-                Fixed (50–90)
+                Fixed (50–95)
               </button>
               <button
                 type="button"
-                disabled={!isAdmin || blendDraft.driftMax <= 0}
-                onClick={() => updateBlend({ driftNeutral: null })}
+                disabled={!isAdmin || driftDraft.driftMax <= 0}
+                onClick={() => updateDrift({ driftNeutral: null })}
                 className={cn(
                   "rounded-lg border px-3 py-2 text-left text-[12px] transition-colors disabled:opacity-40",
-                  blendDraft.driftNeutral === null
+                  driftDraft.driftNeutral === null
                     ? "border-punch bg-punch-soft/40 font-semibold text-ink"
                     : "border-line bg-paper text-mist hover:border-ink/30"
                 )}
@@ -635,51 +451,51 @@ export function Settings() {
               </button>
             </div>
 
-            {blendDraft.driftNeutral !== null && (
+            {driftDraft.driftNeutral !== null && (
               <div className="mt-3">
                 <input
                   id="driftNeutral"
                   type="range"
                   min={50}
-                  max={90}
+                  max={95}
                   step={1}
                   aria-label="Fixed neutral popularity"
-                  value={blendDraft.driftNeutral}
-                  disabled={!isAdmin || blendDraft.driftMax <= 0}
-                  onChange={(e) => updateBlend({ driftNeutral: Number(e.target.value) })}
+                  value={driftDraft.driftNeutral}
+                  disabled={!isAdmin || driftDraft.driftMax <= 0}
+                  onChange={(e) => updateDrift({ driftNeutral: Number(e.target.value) })}
                   className="w-full disabled:opacity-40"
                 />
                 <div className="mt-1 flex justify-between text-[11px] text-mist tnum">
                   <span>50</span>
-                  <span>70</span>
-                  <span>90</span>
+                  <span>85</span>
+                  <span>95</span>
                 </div>
               </div>
             )}
           </div>
 
           <p className="mt-3 text-[12px] leading-relaxed text-mist">
-            {blendDraft.driftMax <= 0
-              ? "Set to 0 — popularity drift is off; overall ratings reflect craft alone."
-              : blendDraft.driftNeutral === null
-                ? `Centered on the live catalog median (${popularityContext.median.toFixed(1)} pts) — half the catalog gets a bonus and half gets a penalty.`
-                : `Popularity of ${blendDraft.driftNeutral} pts is neutral. 100 pts adds the full +${blendDraft.driftMax.toFixed(1)} bonus; lower scores drift down symmetrically.`}
+            {driftDraft.driftMax <= 0
+              ? "Pure A&R Scout Mode — overall ratings reflect craft and stage readiness alone."
+              : driftDraft.driftNeutral === null
+                ? `Centered on live catalog median (${popularityContext.median.toFixed(1)} pts).`
+                : `Fixed anchor at ${driftDraft.driftNeutral} pts ensures adding new rookies never shifts existing idols' ratings.`}
           </p>
         </Panel>
       </div>
 
-      {/* Group combined stats */}
+      {/* Group Division-of-Labor weighting */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Group combined stats
+        Group Stage &amp; Visual weighting
       </h2>
       <p className="mt-1 text-[13px] text-mist">
-        How members pull the group average. Applies to every group immediately.
+        Group Vocal, Rap, and Dance always use equal ensemble weights (Division-of-Labor). Choose how members pull Group Stage &amp; Visual aura.
       </p>
       <div className="mt-4 grid max-w-md gap-2">
         {(
           [
-            { id: "popularity", label: "Popularity-weighted", desc: "Bigger fandom = bigger pull." },
-            { id: "equal", label: "Equal weights", desc: "Every member pulls the same." },
+            { id: "popularity", label: "Popularity-weighted Stage & Visual", desc: "Bigger spotlight share pulls Stage & Visual aura." },
+            { id: "equal", label: "Equal weights across all 5 pillars", desc: "Every member pulls equally on Stage & Visual." },
           ] as const
         ).map((opt) => (
           <button

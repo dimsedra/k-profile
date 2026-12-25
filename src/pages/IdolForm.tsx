@@ -31,7 +31,7 @@ const blank = (): Idol => ({
   agency: "",
   bio: "",
   photo: undefined,
-  roles: ["mainVocal"],
+  roles: [],
   attrs: blankAttrs(),
   popularity: 50,
   customFields: [],
@@ -109,7 +109,6 @@ export function IdolForm({ editId }: { editId?: number }) {
   const save = async () => {
     if (!draft.stageName.trim()) return setError("Stage name is required.");
     if (!draft.group.trim()) return setError("Group is required — use “Solo” for soloists.");
-    if (draft.roles.length === 0) return setError("Assign at least one role.");
     setError("");
     setBusy(true);
     const idol = { ...draft, stageName: draft.stageName.trim(), group: draft.group.trim() };
@@ -500,7 +499,7 @@ export function IdolForm({ editId }: { editId?: number }) {
             <div className="mt-3 space-y-1.5 text-[13px]">
               <div className="flex justify-between">
                 <span className="text-mist">Role-weighted base</span>
-                <span className={cn("tnum font-semibold", statTone(preview.base))}>{preview.base.toFixed(1)}</span>
+                <span className={cn("tnum font-semibold", statTone(preview.scoutGrade))}>{preview.scoutGrade.toFixed(1)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-mist">Popularity drift</span>
