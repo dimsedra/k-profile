@@ -134,72 +134,72 @@ export interface SignatureProfileDef {
 export const SIGNATURE_PROFILES: SignatureProfileDef[] = [
   {
     id: "vocalPowerhouse",
-    label: "Vocal Powerhouse",
+    label: "Power Vocalist",
     domain: "vocal",
-    description: "Master of vocal technique, wide range, and live stability, anchoring climaxes and choruses.",
+    description: "Strong vocal technique, wide range, and live stability — built for choruses and high notes.",
     weights: { "vocal.technique": 40, "vocal.range": 35, "vocal.stability": 25 },
   },
   {
     id: "sonicSiren",
-    label: "Sonic Siren",
+    label: "Tone Vocalist",
     domain: "vocal",
-    description: "Unmistakable tonal color and live vocal poise that defines intros and killing parts.",
+    description: "Distinctive vocal color and steady live tone — shines on intros and signature killing parts.",
     weights: { "vocal.tone": 45, "vocal.stability": 30, "vocal.technique": 25 },
   },
   {
     id: "flowArchitect",
-    label: "Flow Architect",
+    label: "Technical Rapper",
     domain: "rap",
-    description: "High-velocity technical rapper crafting intricate rhythmic pockets with razor-sharp diction.",
+    description: "Fast, intricate flow and crisp diction — built for demanding rap verses.",
     weights: { "rap.speed": 35, "rap.flow": 35, "rap.diction": 20, "rap.delivery": 10 },
   },
   {
     id: "stageIgniter",
-    label: "Stage Igniter",
+    label: "Hype Rapper",
     domain: "rap",
-    description: "Charismatic verse specialist driving momentum through biting delivery and rhythmic punch.",
+    description: "Bold delivery and punchy attitude that brings energy and edge to every verse.",
     weights: { "rap.delivery": 50, "rap.flow": 25, "rap.diction": 15, "rap.speed": 10 },
   },
   {
     id: "choreoDynamo",
-    label: "Choreo Dynamo",
+    label: "Power Dancer",
     domain: "dance",
-    description: "Explosive, hard-hitting dancer spearheading dance breaks with crisp precision and athletic power.",
+    description: "Explosive, sharp, high-impact movement — leads demanding dance breaks.",
     weights: { "dance.power": 40, "dance.precision": 35, "dance.musicality": 25 },
   },
   {
     id: "grooveStylist",
-    label: "Groove Stylist",
+    label: "Groove Dancer",
     domain: "dance",
-    description: "Fluid, musical mover pairing effortless groove, flexibility, and crisp body control.",
+    description: "Fluid lines, musicality, and body control — makes choreography look effortless.",
     weights: { "dance.musicality": 40, "dance.flexibility": 35, "dance.precision": 25 },
   },
   {
     id: "fancamCenterpiece",
-    label: "Fancam Centerpiece",
+    label: "Stage Center",
     domain: "stage",
-    description: "Natural focal gravity commanding cameras with magnetic charisma and vivid facial acting.",
+    description: "Natural focal point with strong charisma, facial expressions, and camera pull.",
     weights: { "stage.charisma": 40, "stage.expression": 35, "visual.camera": 15, "stage.energy": 10 },
   },
   {
     id: "crowdCommander",
-    label: "Crowd Commander",
+    label: "Live Performer",
     domain: "stage",
-    description: "Concert and festival general electrifying live audiences with boundless energy and command.",
+    description: "High-energy concert performer who connects with fans and lifts the whole room.",
     weights: { "stage.engagement": 40, "stage.energy": 35, "stage.charisma": 25 },
   },
   {
     id: "visualMuse",
-    label: "Visual Muse",
+    label: "Classic Visual",
     domain: "visual",
-    description: "Classic aesthetic centerpiece uniting facial harmony, runway silhouette, and camera poise.",
+    description: "Balanced facial harmony, striking proportions, and effortless camera presence.",
     weights: { "visual.harmony": 45, "visual.silhouette": 35, "visual.camera": 20 },
   },
   {
     id: "conceptChameleon",
-    label: "Concept Chameleon",
+    label: "Concept Visual",
     domain: "visual",
-    description: "Editorial shapeshifter digesting every comeback concept, styling direction, and lens mood.",
+    description: "Pulls off any comeback styling, visual concept, and editorial mood on camera.",
     weights: { "visual.styling": 45, "visual.camera": 30, "visual.silhouette": 25 },
   },
 ];
@@ -717,20 +717,20 @@ export function computeOvr(
     };
   }
 
-  // Organic A&R Scouting Signals
+  // Organic scouting notes (plain everyday wording)
   const signals: ScoutingSignal[] = [];
   if (scoutGrade >= 85 && scoutGrade - idol.popularity >= 6) {
     signals.push({
       id: "hiddenGem",
       label: "Hidden Gem",
-      detail: `Scout grade ${scoutGrade.toFixed(1)} outpaces popularity (${idol.popularity} pts) by +${(scoutGrade - idol.popularity).toFixed(1)}.`,
+      detail: `Skill rating (${scoutGrade.toFixed(1)}) is well ahead of current popularity (${idol.popularity}).`,
     });
   }
   if ((idol.attrs["vocal.stability"] ?? 50) >= 88 && (idol.attrs["dance.precision"] ?? 50) >= 86) {
     signals.push({
       id: "liveIronclad",
-      label: "Live Ironclad",
-      detail: `Elite concert reliability (${idol.attrs["vocal.stability"]} live stability · ${idol.attrs["dance.precision"]} precision).`,
+      label: "Concert ready",
+      detail: `Very steady live performer (${idol.attrs["vocal.stability"]} live stability · ${idol.attrs["dance.precision"]} dance precision).`,
     });
   }
   const nonLeaderOfficial = idol.roles.filter((r) => !NON_SCORING_ROLES.includes(r));
@@ -742,8 +742,8 @@ export function computeOvr(
       const topMissed = missedMains[0];
       signals.push({
         id: "underutilized",
-        label: "Underutilized Talent",
-        detail: `Natural Main-caliber ${topMissed.profileLabel} (${Math.round(topMissed.score)}) not reflected in official agency roles.`,
+        label: "Untapped role",
+        detail: `Scores at ${NATURAL_ROLE_LABELS[topMissed.domain].main} level (${Math.round(topMissed.score)}) — not listed in official group roles.`,
       });
     }
   }

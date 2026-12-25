@@ -191,12 +191,12 @@ export function IdolDetail({ id }: { id: number }) {
                 <div
                   id="ovr-breakdown-popover"
                   role="region"
-                  aria-label="A&R scouting report"
-                  className="absolute left-0 right-0 top-[calc(100%+10px)] z-30 rounded-xl border border-line bg-paper p-3.5 shadow-lg sm:left-auto sm:w-[360px]"
+                  aria-label="Rating breakdown"
+                  className="absolute left-0 right-0 top-[calc(100%+10px)] z-30 rounded-xl border border-line bg-paper p-3.5 shadow-lg sm:left-auto sm:w-[350px]"
                 >
                   <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-line pb-2.5">
                     <span className="font-display text-[13px] font-bold text-ink">
-                      A&amp;R Scouting Report
+                      Rating breakdown
                     </span>
                     <span className="tnum text-[11px] text-mist">
                       {breakdown.rawOvr.toFixed(2)} → {breakdown.ovr}
@@ -204,13 +204,13 @@ export function IdolDetail({ id }: { id: number }) {
                   </div>
 
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-mist">
-                    5 Domain Fits (10 Signature Profiles)
+                    Best style in each skill
                   </p>
                   <div className="space-y-1.5">
                     {breakdown.domainFits.map((fit, i) => (
                       <div
                         key={fit.domain}
-                        className="grid grid-cols-[minmax(120px,auto)_1fr_36px_44px] items-center gap-2 text-[12px] tnum"
+                        className="grid grid-cols-[minmax(112px,auto)_1fr_36px_42px] items-center gap-2 text-[12px] tnum"
                       >
                         <span className="truncate font-semibold text-ink">
                           {fit.profileLabel}
@@ -219,7 +219,7 @@ export function IdolDetail({ id }: { id: number }) {
                           <div
                             className={cn(
                               "h-full rounded-full",
-                              fit.isActive ? "bg-punch" : i === 0 ? "bg-holo" : "bg-ink/35"
+                              fit.tier === "main" ? "bg-punch" : i === 0 ? "bg-holo" : "bg-ink/35"
                             )}
                             style={{ width: `${Math.max(4, Math.min(100, ((fit.score - 50) / 50) * 100))}%` }}
                           />
@@ -247,30 +247,30 @@ export function IdolDetail({ id }: { id: number }) {
 
                   <div className="space-y-1.5 text-[12px] tnum">
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Peak Weapon (35%)</span>
+                      <span className="text-mist">Top skill (35%)</span>
                       <span className="font-semibold text-ink">{breakdown.peakWeapon.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Best Craft · Voc/Rap/Dnc (30%)</span>
+                      <span className="text-mist">Best core skill · Voc/Rap/Dnc (30%)</span>
                       <span className="font-semibold text-ink">{breakdown.bestCraft.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Star Aura · Stg/Vis (20%)</span>
+                      <span className="text-mist">Stage &amp; Visual (20%)</span>
                       <span className="font-semibold text-ink">{breakdown.starAura.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Live Floor · Stab/Prec (15%)</span>
+                      <span className="text-mist">Live reliability (15%)</span>
                       <span className="font-semibold text-ink">{breakdown.liveFloor.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Lineup Flex Bonus (&gt;87)</span>
+                      <span className="text-mist">Multi-role bonus (&gt;87)</span>
                       <span className={cn("font-semibold", breakdown.flexBonus > 0 ? "text-emerald-600" : "text-mist")}>
                         +{breakdown.flexBonus.toFixed(2)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-mist">
-                        Popularity drift{" "}
+                        Popularity{" "}
                         {config.driftMax <= 0
                           ? "(off)"
                           : config.driftNeutral === null
@@ -295,7 +295,7 @@ export function IdolDetail({ id }: { id: number }) {
 
                   <div className="mt-2.5 flex items-center justify-between rounded-lg bg-sleeve px-2.5 py-2 text-[12px] font-bold text-ink tnum">
                     <span>
-                      Scout {breakdown.scoutGrade.toFixed(2)}{" "}
+                      Skill {breakdown.scoutGrade.toFixed(2)}{" "}
                       {breakdown.drift >= 0 ? "+" : "−"}{" "}
                       {Math.abs(breakdown.drift).toFixed(2)}
                     </span>
@@ -313,7 +313,7 @@ export function IdolDetail({ id }: { id: number }) {
             <Panel>
               <PentagonChart values={breakdown.cats} />
             </Panel>
-            <Panel title="Scouting archetype">
+            <Panel title="Archetype">
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
                 <div>
                   <span className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl text-ink">
@@ -326,7 +326,7 @@ export function IdolDetail({ id }: { id: number }) {
                   )}
                 </div>
                 <span className="text-[12px] font-semibold text-mist uppercase tracking-wider">
-                  {breakdown.archetype.activeDomains.length} of 5 Main domains
+                  {breakdown.archetype.activeDomains.length} of 5 standout skills
                 </span>
               </div>
               <p className="mt-3 text-[15px] leading-relaxed text-mist">
@@ -336,7 +336,7 @@ export function IdolDetail({ id }: { id: number }) {
               {breakdown.naturalRoles.length > 0 && (
                 <div className="mt-4">
                   <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-mist">
-                    Natural scouted roles
+                    Best-fit roles
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {breakdown.naturalRoles.map((nr) => (

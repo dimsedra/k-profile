@@ -431,17 +431,15 @@ export function GroupDetail({ id }: { id: number }) {
 
       {stats ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_340px]">
-          <Panel
-            title={`Lineup synergy (${config.groupWeightMode === "equal" ? "equal stage/visual" : "popularity stage/visual"})`}
-          >
+          <Panel title="Group ratings">
             <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {CATEGORIES.map((c) => (
                 <StatBar key={c.key} label={c.label} value={stats.cats[c.key]} />
               ))}
             </div>
             <p className="mt-3 text-[12px] leading-relaxed text-mist">
-              Vocal, Rap, and Dance use proportional Division-of-Labor with equal ensemble weights
-              (plus a 20% Bottom-25% precision sync floor on Dance). Stage &amp; Visual pull:{" "}
+              Vocal, Rap, and Dance highlight the group&apos;s lead performers alongside the full
+              lineup, with group sync factored into Dance. Stage &amp; Visual pull:{" "}
               {stats.contributions
                 .map((ct) => {
                   const m = members.find((x) => x.id === ct.memberId);
@@ -451,7 +449,7 @@ export function GroupDetail({ id }: { id: number }) {
               .
             </p>
           </Panel>
-          <Panel title="Lineup coverage">
+          <Panel title="Key roles">
             <div className="space-y-2.5">
               {stats.coverage.map((slot) => (
                 <a

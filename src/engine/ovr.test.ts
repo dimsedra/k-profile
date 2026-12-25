@@ -200,7 +200,7 @@ describe("RFC-001: Earned Build Archetypes, Natural Roles & Scouting Signals", (
       DEFAULT_CONFIG
     );
     assert.equal(sonicSiren.archetype.tier, "specialist");
-    assert.equal(sonicSiren.archetype.title, "Sonic Siren");
+    assert.equal(sonicSiren.archetype.title, "Tone Vocalist");
 
     // 5/5 domains active below OVR 90 -> Five-Tool All-Rounder
     const fiveTool = computeOvr(

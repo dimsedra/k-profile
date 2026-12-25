@@ -237,9 +237,9 @@ export function Settings() {
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold">A&amp;R Engine Settings</h1>
+          <h1 className="font-display text-2xl font-bold">Rating settings</h1>
           <p className="mt-1 text-[13px] text-mist">
-            Calibrate pillar display weights, popularity drift, and group weighting across the catalog.
+            Adjust category weights, popularity impact, and group weighting across the catalog.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -326,10 +326,10 @@ export function Settings() {
 
       {/* Layer 1 — sub-attribute weights */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Layer 1 — pillar display weights (80% base + 20% signature peak)
+        Category weights
       </h2>
       <p className="mt-1 text-[13px] text-mist">
-        Shares always sum to 100% per category. Pillar display scores blend 80% weighted base with 20% highest sub-attribute.
+        Weights always total 100% per category. Each category score blends 80% weighted average with 20% of the idol&apos;s strongest sub-attribute.
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {CATEGORIES.map((cat) => {
@@ -361,21 +361,21 @@ export function Settings() {
         })}
       </div>
 
-      {/* Layer 2 & 3 — A&R Scouting Architecture reference */}
+      {/* How OVR is calculated */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Layers 2 &amp; 3 — A&amp;R scouting model (read-only reference)
+        How OVR is calculated
       </h2>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Panel title="Zero-offset A&R OVR composition">
+        <Panel title="Overall rating formula">
           <ul className="space-y-2 text-[13px] text-mist">
-            <li className="flex justify-between"><span>Peak Weapon (best of 5 domains)</span><span className="tnum font-semibold text-ink">35%</span></li>
-            <li className="flex justify-between"><span>Best Craft (Vocal / Rap / Dance)</span><span className="tnum font-semibold text-ink">30%</span></li>
-            <li className="flex justify-between"><span>Star Aura (55% Stage + 45% Visual)</span><span className="tnum font-semibold text-ink">20%</span></li>
-            <li className="flex justify-between"><span>Live Floor (Stability + Precision)</span><span className="tnum font-semibold text-ink">15%</span></li>
-            <li className="flex justify-between border-t border-line pt-2"><span>Lineup Flex Bonus (&gt;87 secondary)</span><span className="tnum font-semibold text-ink">+0 to +2.5</span></li>
+            <li className="flex justify-between"><span>Top skill (strongest of all 5)</span><span className="tnum font-semibold text-ink">35%</span></li>
+            <li className="flex justify-between"><span>Best core skill (Vocal / Rap / Dance)</span><span className="tnum font-semibold text-ink">30%</span></li>
+            <li className="flex justify-between"><span>Stage &amp; Visual presence</span><span className="tnum font-semibold text-ink">20%</span></li>
+            <li className="flex justify-between"><span>Live reliability (Stability + Precision)</span><span className="tnum font-semibold text-ink">15%</span></li>
+            <li className="flex justify-between border-t border-line pt-2"><span>Multi-role bonus (extra skills &gt;87)</span><span className="tnum font-semibold text-ink">+0 to +2.5</span></li>
           </ul>
         </Panel>
-        <Panel title="Domain Main / Lead role gates">
+        <Panel title="Role score thresholds">
           <ul className="space-y-2 text-[13px] text-mist">
             {(["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).map((d) => (
               <li key={d} className="flex justify-between">
@@ -389,9 +389,9 @@ export function Settings() {
         </Panel>
       </div>
 
-      {/* Layer 4 — Popularity Drift */}
+      {/* Popularity adjustment */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Layer 4 — popularity drift (market buzz)
+        Popularity adjustment
       </h2>
       <div className="mt-4 max-w-md">
         <Panel>
@@ -484,12 +484,12 @@ export function Settings() {
         </Panel>
       </div>
 
-      {/* Group Division-of-Labor weighting */}
+      {/* Group weighting */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
         Group Stage &amp; Visual weighting
       </h2>
       <p className="mt-1 text-[13px] text-mist">
-        Group Vocal, Rap, and Dance always use equal ensemble weights (Division-of-Labor). Choose how members pull Group Stage &amp; Visual aura.
+        Group Vocal, Rap, and Dance always weigh every member equally. Choose whether popularity pulls Stage &amp; Visual.
       </p>
       <div className="mt-4 grid max-w-md gap-2">
         {(

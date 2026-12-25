@@ -40,11 +40,11 @@ export interface GroupStats {
 export type GroupWeightMode = "popularity" | "equal";
 
 const COVERAGE_TITLES: Record<CategoryKey, string> = {
-  vocal: "Vocal Anchor",
-  rap: "Rap Spearhead",
-  dance: "Dance Leader",
-  stage: "Centerpiece",
-  visual: "Visual Muse",
+  vocal: "Vocal lead",
+  rap: "Rap lead",
+  dance: "Dance lead",
+  stage: "Center",
+  visual: "Visual",
 };
 
 const topKMean = (vals: number[], k: number): number => {
