@@ -4,18 +4,18 @@ import { computeOvr } from "../engine/ovr";
 import { PhotoCard, SearchInput } from "../components/ui";
 
 export function Binder() {
-  const { idols, popularityContext, config, ready } = useStore();
+  const { idols, config, ready } = useStore();
   const [query, setQuery] = useState("");
 
   const cards = useMemo(
     () =>
       idols
         .map((idol) => {
-          const b = computeOvr(idol, config, popularityContext);
+          const b = computeOvr(idol, config);
           return { idol, rawOvr: b.rawOvr, ovr: b.ovr };
         })
         .sort((a, b) => b.rawOvr - a.rawOvr || a.idol.id - b.idol.id),
-    [idols, config, popularityContext]
+    [idols, config]
   );
 
   const q = query.trim().toLowerCase();

@@ -1,13 +1,12 @@
 /* ------------------------------------------------------------------ */
 /* K-Profile rating engine                                             */
 /* Tier 1  Atomic sub-attributes roll up into 5 parent categories.     */
-/* Tier 2  5-Pillar Power-Mean (L_p norm):                             */
-/*         All 5 pillars contribute equally without a role matrix,     */
-/*         using a single peakPower exponent (p) that spotlights       */
-/*         strongest pillars while strictly rewarding breadth.         */
-/*         Monotonic, no cutoffs, no penalty for versatility.          */
-/* Tier 3  Median Popularity Drift: centered on the catalog's true     */
-/*         median popularity, bounded by ±driftMax (0 = disabled).     */
+/* Tier 2  Role Synergy + Cumulative Breadth:                          */
+/*         Best role per unique family (5 families) combined via       */
+/*         smooth Log-Sum-Exp synergy (monotonic, no cliff, no         */
+/*         penalty for versatility), blended with the 5-pillar         */
+/*         cumulative average and a tunable calibration offset.        */
+/* Tier 3  Popularity Drift: a subtle modifier of at most ±driftMax.   */
 /* ------------------------------------------------------------------ */
 
 export type Gender = "Male" | "Female";
@@ -79,26 +78,52 @@ export const CATEGORIES: CategoryDef[] = [
 
 export const ALL_SUB_KEYS = CATEGORIES.flatMap((c) => c.subs.map((s) => s.key));
 
+export type RoleFamily = "vocal" | "rap" | "dance" | "visual" | "center";
+
+export type ScoringRoleId =
+  | "mainVocal"
+  | "leadVocal"
+  | "subVocalist"
+  | "mainRapper"
+  | "leadRapper"
+  | "subRapper"
+  | "mainDancer"
+  | "leadDancer"
+  | "subDancer"
+  | "visual"
+  | "center";
+
 export interface RoleDef {
   id: string;
   label: string;
+  family: RoleFamily | null;
 }
 
-/** Display/profile role tags — kept for bios, cards, and filters; never enter OVR math. */
 export const ROLES: RoleDef[] = [
-  { id: "mainVocal", label: "Main Vocalist" },
-  { id: "leadVocal", label: "Lead Vocalist" },
-  { id: "subVocalist", label: "Sub Vocalist" },
-  { id: "mainRapper", label: "Main Rapper" },
-  { id: "leadRapper", label: "Lead Rapper" },
-  { id: "subRapper", label: "Sub Rapper" },
-  { id: "mainDancer", label: "Main Dancer" },
-  { id: "leadDancer", label: "Lead Dancer" },
-  { id: "subDancer", label: "Sub Dancer" },
-  { id: "visual", label: "Visual" },
-  { id: "center", label: "Center" },
-  { id: "leader", label: "Leader" },
+  { id: "mainVocal", label: "Main Vocalist", family: "vocal" },
+  { id: "leadVocal", label: "Lead Vocalist", family: "vocal" },
+  { id: "subVocalist", label: "Sub Vocalist", family: "vocal" },
+  { id: "mainRapper", label: "Main Rapper", family: "rap" },
+  { id: "leadRapper", label: "Lead Rapper", family: "rap" },
+  { id: "subRapper", label: "Sub Rapper", family: "rap" },
+  { id: "mainDancer", label: "Main Dancer", family: "dance" },
+  { id: "leadDancer", label: "Lead Dancer", family: "dance" },
+  { id: "subDancer", label: "Sub Dancer", family: "dance" },
+  { id: "visual", label: "Visual", family: "visual" },
+  { id: "center", label: "Center", family: "center" },
+  { id: "leader", label: "Leader", family: null },
 ];
+
+export const SCORING_ROLES = ROLES.filter(
+  (r): r is RoleDef & { id: ScoringRoleId; family: RoleFamily } => r.family !== null
+);
+
+/**
+ * Tags that never enter the rating math. Leadership is not a skill
+ * stereotype across the five categories, so the tag stays visible
+ * everywhere (sheets, tables, filters) but is skipped by computeOvr.
+ */
+export const NON_SCORING_ROLES = ["leader"];
 
 export const roleLabel = (id: string) =>
   ROLES.find((r) => r.id === id)?.label ?? id;
@@ -132,13 +157,22 @@ export interface Idol {
 export interface EngineConfig {
   /** relative weights per atomic sub-attribute, grouped by category */
   subWeights: Record<CategoryKey, Record<string, number>>;
-  /** generalized power-mean exponent p across the 5 pillars (1–32; default 12) */
-  peakPower: number;
-  /** maximum OVR points popularity can drift, plus or minus (0 = disabled) */
+  /** role archetype matrix: category emphasis per role (relative) */
+  roleMatrix: Record<string, Record<CategoryKey, number>>;
+  /** legacy geometric decay factor retained for DB compatibility */
+  roleDecay: number;
+  /** share of 5-pillar cumulative mean blended with role synergy (0–0.50) */
+  cumulativeWeight: number;
+  /** global calibration offset in OVR points (-2.0 to +2.0) */
+  calibrationOffset: number;
+  /** maximum OVR points popularity can drift, plus or minus */
   driftMax: number;
   /** how members pull group combined stats: by popularity or equal */
   groupWeightMode: "popularity" | "equal";
 }
+
+/** Smooth temperature for Log-Sum-Exp role synergy across the 5 role families */
+export const ROLE_SYNERGY_TEMP = 1.2;
 
 export const DEFAULT_CONFIG: EngineConfig = {
   subWeights: {
@@ -148,7 +182,23 @@ export const DEFAULT_CONFIG: EngineConfig = {
     stage: { "stage.charisma": 35, "stage.expression": 25, "stage.engagement": 20, "stage.energy": 20 },
     visual: { "visual.harmony": 30, "visual.silhouette": 30, "visual.styling": 15, "visual.camera": 25 },
   },
-  peakPower: 12,
+  roleMatrix: {
+    mainVocal: { vocal: 55, rap: 5, dance: 10, stage: 20, visual: 10 },
+    leadVocal: { vocal: 45, rap: 5, dance: 20, stage: 20, visual: 10 },
+    subVocalist: { vocal: 35, rap: 5, dance: 25, stage: 25, visual: 10 },
+    mainRapper: { vocal: 5, rap: 55, dance: 15, stage: 20, visual: 5 },
+    leadRapper: { vocal: 10, rap: 45, dance: 20, stage: 20, visual: 5 },
+    subRapper: { vocal: 10, rap: 35, dance: 25, stage: 25, visual: 5 },
+    mainDancer: { vocal: 10, rap: 5, dance: 55, stage: 20, visual: 10 },
+    leadDancer: { vocal: 15, rap: 5, dance: 45, stage: 20, visual: 15 },
+    subDancer: { vocal: 15, rap: 5, dance: 35, stage: 25, visual: 20 },
+    visual: { vocal: 10, rap: 5, dance: 10, stage: 25, visual: 50 },
+    center: { vocal: 10, rap: 5, dance: 20, stage: 35, visual: 30 },
+    leader: { vocal: 20, rap: 10, dance: 20, stage: 30, visual: 20 },
+  },
+  roleDecay: 0.5,
+  cumulativeWeight: 0.25,
+  calibrationOffset: 0.15,
   driftMax: 2,
   groupWeightMode: "popularity",
 };
@@ -171,6 +221,17 @@ export function categoryScores(idol: Idol, cfg: EngineConfig): Record<CategoryKe
   const out = {} as Record<CategoryKey, number>;
   for (const cat of CATEGORIES) out[cat.key] = categoryScore(idol, cat, cfg);
   return out;
+}
+
+/** How well one role archetype fits this idol's category profile */
+export function roleScore(cats: Record<CategoryKey, number>, roleId: string, cfg: EngineConfig): number {
+  const row = cfg.roleMatrix[roleId];
+  if (!row) {
+    throw new Error(`Unknown or degenerate role in roleMatrix: ${roleId}`);
+  }
+  return weightedMean(
+    (Object.keys(row) as CategoryKey[]).map((k) => [cats[k], row[k]])
+  );
 }
 
 export interface ArchetypeDef {
@@ -355,37 +416,19 @@ export function computeArchetype(cats: Record<CategoryKey, number>): ArchetypeRe
   };
 }
 
-export interface PopularityContext {
-  /** True median popularity across the catalog (neutral point: drift = 0) */
-  median: number;
-  /** Farthest distance from the median across the catalog: max(max - median, median - min) */
-  halfSpan: number;
-}
-
-/** Compute the catalog's true median popularity and symmetric outer span. */
-export function computePopularityContext(
-  idols: readonly Pick<Idol, "popularity">[]
-): PopularityContext {
-  if (idols.length === 0) {
-    return { median: 50, halfSpan: 50 };
-  }
-  const sorted = idols.map((i) => i.popularity).sort((a, b) => a - b);
-  const n = sorted.length;
-  const median =
-    n % 2 === 1
-      ? sorted[(n - 1) / 2]
-      : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
-  const halfSpan = Math.max(sorted[n - 1] - median, median - sorted[0]);
-  return { median, halfSpan };
-}
-
 export interface OvrBreakdown {
   cats: Record<CategoryKey, number>;
-  /** All 5 pillars ranked strongest-first with their relative power-mean share */
-  pillarWeights: { key: CategoryKey; label: string; score: number; weight: number }[];
+  /** Best role per unique family (5 families), ranked best-first with smooth synergy share */
+  roleScores: { roleId: string; score: number; weight: number }[];
+  /** Highest role score across the 5 families */
+  peakRoleScore: number;
+  /** Smooth Log-Sum-Exp versatility synergy added above peakRoleScore */
+  roleSynergy: number;
+  /** Combined role score: peakRoleScore + roleSynergy */
+  roleSynergyScore: number;
+  /** Unweighted mean of the 5 parent category scores */
+  cumulativeMean: number;
   base: number;
-  /** Median popularity used as the neutral point for drift */
-  popularityMedian: number;
   drift: number;
   rawOvr: number;
   ovr: number;
@@ -393,59 +436,67 @@ export interface OvrBreakdown {
   archetype: ArchetypeResult;
 }
 
-/** Full three-tier calculation: 5-Pillar Power-Mean (L_p norm) + Median Popularity Drift */
-export function computeOvr(
-  idol: Idol,
-  cfg: EngineConfig,
-  popCtx?: PopularityContext
-): OvrBreakdown {
-  if (!Number.isFinite(cfg.peakPower) || cfg.peakPower < 1 || cfg.peakPower > 32) {
-    throw new Error("Invalid peakPower in EngineConfig");
+/** Full three-tier calculation: Role Synergy (LSE) + 5-Pillar Cumulative Mean + Popularity Drift */
+export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
+  if (!Number.isFinite(cfg.cumulativeWeight) || cfg.cumulativeWeight < 0 || cfg.cumulativeWeight > 1) {
+    throw new Error("Invalid cumulativeWeight in EngineConfig");
+  }
+  if (!Number.isFinite(cfg.calibrationOffset)) {
+    throw new Error("Invalid calibrationOffset in EngineConfig");
   }
 
   const cats = categoryScores(idol, cfg);
   const archetype = computeArchetype(cats);
 
-  // Tier 2 — Generalized Power-Mean (L_p norm) directly on the 5 pillars.
-  // Normalizing by max avoids floating-point overflow at high p.
-  const entries = CATEGORIES.map((c) => ({
-    key: c.key,
-    label: c.label,
-    score: cats[c.key],
+  // Tier 2a — Best role per unique family across all 11 functional roles
+  const allScored = SCORING_ROLES.map((r) => ({
+    id: r.id,
+    family: r.family,
+    score: roleScore(cats, r.id, cfg),
   })).sort((a, b) => b.score - a.score);
 
-  const maxScore = entries[0].score;
-  const powTerms = entries.map((e) =>
-    maxScore > 0 ? Math.pow(e.score / maxScore, cfg.peakPower) : 1
-  );
-  const sumPow = powTerms.reduce((s, v) => s + v, 0);
-  const base =
-    maxScore > 0
-      ? maxScore * Math.pow(sumPow / entries.length, 1 / cfg.peakPower)
-      : 0;
+  const seenFamilies = new Set<RoleFamily>();
+  const familyBest: { id: string; score: number }[] = [];
+  for (const item of allScored) {
+    if (!seenFamilies.has(item.family)) {
+      seenFamilies.add(item.family);
+      familyBest.push({ id: item.id, score: item.score });
+    }
+  }
 
-  const pillarWeights = entries.map((e, i) => ({
-    ...e,
-    weight: powTerms[i] / sumPow,
+  const peakRoleScore = familyBest[0].score;
+  const expTerms = familyBest.map((r) => Math.exp((r.score - peakRoleScore) / ROLE_SYNERGY_TEMP));
+  const sumExp = expTerms.reduce((s, v) => s + v, 0);
+  const roleSynergy = ROLE_SYNERGY_TEMP * Math.log(sumExp);
+  const roleSynergyScore = peakRoleScore + roleSynergy;
+
+  const roleScores = familyBest.map((r, i) => ({
+    roleId: r.id,
+    score: r.score,
+    weight: expTerms[i] / sumExp,
   }));
 
-  // Tier 3 — Popularity Drift centered on catalog true median (0 when disabled or flat)
-  const ctx = popCtx ?? { median: 50, halfSpan: 50 };
-  const drift =
-    cfg.driftMax <= 0 || ctx.halfSpan <= 0
-      ? 0
-      : Math.max(
-          -cfg.driftMax,
-          Math.min(cfg.driftMax, ((idol.popularity - ctx.median) / ctx.halfSpan) * cfg.driftMax)
-        );
+  // Tier 2b — 5-pillar cumulative mean & calibrated blend
+  const catValues = CATEGORIES.map((c) => cats[c.key]);
+  const cumulativeMean = catValues.reduce((s, v) => s + v, 0) / catValues.length;
+  const base =
+    (1 - cfg.cumulativeWeight) * roleSynergyScore +
+    cfg.cumulativeWeight * cumulativeMean +
+    cfg.calibrationOffset;
+
+  // Tier 3 — Popularity Drift
+  const drift = ((idol.popularity - 50) / 50) * cfg.driftMax;
   const rawOvr = Math.max(40, Math.min(99, base + drift));
   const ovr = Math.round(rawOvr);
 
   return {
     cats,
-    pillarWeights,
+    roleScores,
+    peakRoleScore,
+    roleSynergy,
+    roleSynergyScore,
+    cumulativeMean,
     base,
-    popularityMedian: ctx.median,
     drift,
     rawOvr,
     ovr,
@@ -453,8 +504,7 @@ export function computeOvr(
   };
 }
 
-export const ovrOf = (idol: Idol, cfg: EngineConfig, popCtx: PopularityContext) =>
-  computeOvr(idol, cfg, popCtx).ovr;
+export const ovrOf = (idol: Idol, cfg: EngineConfig) => computeOvr(idol, cfg).ovr;
 
 /** Photocard rarity tier by OVR — drives the foil treatment */
 export function tierOf(ovr: number): "holo" | "prism" | "core" | "rookie" {

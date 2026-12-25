@@ -6,7 +6,7 @@ import { navigate } from "../router";
 import { cn } from "../utils/cn";
 
 export function IdolDetail({ id }: { id: number }) {
-  const { idols, popularityContext, groups, config, deleteIdol, isAdmin, ready } = useStore();
+  const { idols, groups, config, deleteIdol, isAdmin, ready } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [breakdownOpen, setBreakdownOpen] = useState(false);
@@ -32,8 +32,8 @@ export function IdolDetail({ id }: { id: number }) {
 
   const idol = idols.find((i) => i.id === id);
   const breakdown = useMemo(
-    () => (idol ? computeOvr(idol, config, popularityContext) : null),
-    [idol, config, popularityContext]
+    () => (idol ? computeOvr(idol, config) : null),
+    [idol, config]
   );
 
   if (!ready) {
@@ -202,16 +202,16 @@ export function IdolDetail({ id }: { id: number }) {
                   </div>
 
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-mist">
-                    5-pillar power-mean (p = {config.peakPower})
+                    Role synergy ({Math.round((1 - config.cumulativeWeight) * 100)}%)
                   </p>
                   <div className="space-y-1.5">
-                    {breakdown.pillarWeights.map((p, i) => (
+                    {breakdown.roleScores.map((r, i) => (
                       <div
-                        key={p.key}
-                        className="grid grid-cols-[minmax(96px,auto)_1fr_42px_36px] items-center gap-2 text-[12px] tnum"
+                        key={r.roleId}
+                        className="grid grid-cols-[minmax(88px,auto)_1fr_42px_36px] items-center gap-2 text-[12px] tnum"
                       >
                         <span className="truncate font-semibold text-ink">
-                          {p.label}
+                          {roleLabel(r.roleId)}
                         </span>
                         <div className="h-1.5 overflow-hidden rounded-full bg-sleeve">
                           <div
@@ -219,32 +219,44 @@ export function IdolDetail({ id }: { id: number }) {
                               "h-full rounded-full",
                               i === 0 ? "bg-holo" : i === 1 ? "bg-holo/75" : "bg-holo/45"
                             )}
-                            style={{ width: `${Math.max(4, Math.round(p.weight * 100))}%` }}
+                            style={{ width: `${Math.max(4, Math.round(r.weight * 100))}%` }}
                           />
                         </div>
-                        <span className="text-right text-mist">{p.score.toFixed(2)}</span>
+                        <span className="text-right text-mist">{r.score.toFixed(2)}</span>
                         <span className="text-right font-bold text-ink">
-                          {Math.round(p.weight * 100)}%
+                          {Math.round(r.weight * 100)}%
                         </span>
                       </div>
                     ))}
                   </div>
+                  <p className="mt-2 tnum text-[11px] text-mist">
+                    Peak {breakdown.peakRoleScore.toFixed(2)} + synergy {breakdown.roleSynergy.toFixed(2)} ={" "}
+                    <span className="font-semibold text-ink">{breakdown.roleSynergyScore.toFixed(2)}</span>
+                  </p>
 
                   <div className="my-2.5 h-px bg-line" />
 
                   <div className="space-y-1.5 text-[12px] tnum">
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Base craft</span>
+                      <span className="text-mist">
+                        5-pillar cumulative ({Math.round(config.cumulativeWeight * 100)}%)
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {breakdown.cumulativeMean.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">
+                        Base craft{" "}
+                        {config.calibrationOffset !== 0 &&
+                          `(${config.calibrationOffset > 0 ? "+" : ""}${config.calibrationOffset.toFixed(2)})`}
+                      </span>
                       <span className="font-semibold text-ink">
                         {breakdown.base.toFixed(2)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">
-                        {config.driftMax <= 0
-                          ? "Popularity drift (off)"
-                          : `Popularity drift (${idol.popularity} vs med ${breakdown.popularityMedian})`}
-                      </span>
+                      <span className="text-mist">Popularity drift ({idol.popularity} pts)</span>
                       <span
                         className={cn(
                           "font-bold",
@@ -335,9 +347,8 @@ export function IdolDetail({ id }: { id: number }) {
               </div>
               <StatBar label="Fandom score" value={idol.popularity} min={0} max={100} />
               <p className="mt-4 text-[12px] leading-relaxed text-mist">
-                {config.driftMax <= 0
-                  ? "Popularity drift is currently disabled — OVR is rated on craft alone."
-                  : `Popularity drift is centered on the catalog median (${breakdown.popularityMedian} pts) and adjusts the overall rating by at most ±${config.driftMax} points.`}
+                Popularity is measured in points from 0 to 100 and never dominates:
+                it drifts the overall rating by at most ±{config.driftMax} points.
               </p>
             </Panel>
           </div>

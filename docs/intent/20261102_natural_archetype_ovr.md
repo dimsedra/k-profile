@@ -11,12 +11,15 @@ Selama ini skor keseluruhan (OVR) dihitung hanya dari peran resmi grup (`idol.ro
 Kita ingin perhitungan OVR membaca kemampuan alami idol secara objektif dan matematis murni dari data atributnya, terlepas dari apa peran administratifnya di grup — sekaligus memastikan idol yang serba bisa tidak pernah dirugikan oleh kelebihannya sendiri.
 
 ## Apa yang Kita Inginkan
-- **Penghapusan Total `allRounder` dari Pool Role**: Peran `allRounder` tidak lagi menjadi opsi role (namun tampil sebagai gelar di sistem Archetype Traits).
-- **5 Pilar Murni via Power-Mean ($L_p$-Norm)**: Perhitungan Tier 2 tidak lagi menggunakan matriks 11 peran ataupun garis potong `(max + min) / 2`. Kelima pilar (`Vocal`, `Rap`, `Dance`, `Stage Presence`, `Visual`) digabung langsung secara setara menggunakan *generalized power-mean* dengan satu pengaturan **Peak focus (`peakPower`, default `12`)** di `#/settings`. Menaikkan stat apa pun **tidak pernah menurunkan OVR**.
-- **Median Popularity Drift (Dapat Dinonaktifkan)**: Tier 3 Popularity Drift berpusat pada **median (true middle)** katalog saat ini dengan rentang simetris `±driftMax`, dan memiliki tombol on/off di `#/settings` untuk menilai murni dari craft.
-- **Peran Administratif Tetap Ada**: Peran resmi grup (`idol.roles`) tetap disimpan untuk konteks profil grup, kartu, dan filter, tetapi tidak pernah masuk ke hitungan OVR.
+- **Penghapusan Total `allRounder` dari Pool Role**: Peran `allRounder` tidak lagi menjadi baris di matriks role (namun tampil sebagai gelar di sistem Archetype Traits).
+- **Pool 11 Peran Fungsional & 5 Rumpun Unik**: Penilaian OVR mengevaluasi 11 peran fungsional aktif (Main/Lead/Sub Vocalist, Main/Lead/Sub Rapper, Main/Lead/Sub Dancer, Visual, Center) dan mengambil **1 peran terbaik dari masing-masing 5 rumpun** (`vocal`, `rap`, `dance`, `visual`, `center`). Visual dan Center berdiri mandiri sehingga keduanya ikut dihitung.
+- **Role Synergy Monoton (Pengganti `(max + min) / 2` & Ranked Decay)**: Seluruh 5 peran terbaik per rumpun digabungkan dengan *smooth Log-Sum-Exp synergy* di atas peran puncak (`peak + synergy`) tanpa garis potong biner `(max + min) / 2`. Dengan begitu, menaikkan atribut apa pun **tidak pernah menurunkan OVR** dan tidak ada efek jurang.
+- **Paduan dengan Total Kumulatif 5 Pilar & Kalibrasi di Settings**: Skor Role Synergy dipadukan dengan rata-rata kumulatif 5 pilar (default `75%` Role Synergy / `25%` Kumulatif) ditambah `calibrationOffset` (default `+0.15`), lalu Popularity Drift (`±driftMax`). Keduanya bisa diatur langsung lewat halaman `#/settings`.
+- **Peran Administratif Tetap Ada**: Peran resmi grup (`idol.roles`) tetap disimpan untuk konteks profil grup, tetapi tidak pernah mengunci OVR.
 
 ## Apa yang Kita Hindari (Non-Goals)
-- Tidak mengunci perhitungan OVR pada peran manual (`idol.roles`) maupun matriks bobot per-role.
-- Tidak menggunakan potongan biner `(max + min) / 2` atau rata-rata berbobot yang menghukum idol serba bisa.
-- Tidak menggunakan konsep *scarcity* antar-pilar — kelima pilar diperlakukan setara.
+- Tidak mengunci perhitungan OVR pada peran manual (`idol.roles`).
+- Tidak menggunakan potongan biner `(max + min) / 2` atau rata-rata berbobot yang bisa menghukum idol serba bisa.
+- Tidak menggunakan konsep *scarcity* relatif terhadap populasi database — OVR tetap murni dari angka atribut idol itu sendiri.
+- Tidak menyatukan Visual dan Center sebagai satu rumpun yang saling menggugurkan.
+- Tidak meloloskan dua peran dari rumpun berjenjang yang sama (misalnya Main Vocalist dan Lead Vocalist sekaligus).

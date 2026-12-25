@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import {
   CATEGORIES,
-  DEFAULT_CONFIG,
+  NON_SCORING_ROLES,
+  ROLES,
+  roleLabel,
   type CategoryKey,
 } from "../engine/ovr";
 import { Panel } from "../components/ui";
@@ -10,9 +12,10 @@ import { cn } from "../utils/cn";
 
 export function Settings() {
   const {
-    idols, popularityContext, config, setConfig, resetConfig,
+    config, setConfig, resetConfig,
     fieldDefs, addFieldDef, deleteFieldDef, isAdmin,
   } = useStore();
+  const [activeRole, setActiveRole] = useState(ROLES[0].id);
   const [saveError, setSaveError] = useState("");
   const [newField, setNewField] = useState("");
   const [saving, setSaving] = useState(false);
@@ -33,6 +36,16 @@ export function Settings() {
   type Shares = Record<string, number>;
 
   const subGroup = (cat: CategoryKey) => `sub:${cat}`;
+  const roleGroup = (roleId: string) => `role:${roleId}`;
+
+  /** Rebuild the fixed 5-category record from loose share data. */
+  const toCatRecord = (g: Shares): Record<CategoryKey, number> => ({
+    vocal: g.vocal ?? 0,
+    rap: g.rap ?? 0,
+    dance: g.dance ?? 0,
+    stage: g.stage ?? 0,
+    visual: g.visual ?? 0,
+  });
 
   /** Scale any weight map to whole-percent shares totalling exactly 100. */
   const normalizeShares = (vals: Record<string, number>): Shares => {
@@ -69,6 +82,8 @@ export function Settings() {
     const out: Record<string, Shares> = {};
     for (const cat of CATEGORIES)
       out[subGroup(cat.key)] = normalizeShares(cfg.subWeights[cat.key] ?? {});
+    for (const r of ROLES)
+      out[roleGroup(r.id)] = normalizeShares(cfg.roleMatrix[r.id] ?? {});
     return out;
   };
 
@@ -80,13 +95,9 @@ export function Settings() {
   configRef.current = config;
 
   const [blendDraft, setBlendDraft] = useState({
-    peakPower: config.peakPower,
-    driftMax: config.driftMax,
+    cumulativeWeight: config.cumulativeWeight,
+    calibrationOffset: config.calibrationOffset,
   });
-  const lastNonZeroDriftRef = useRef(
-    config.driftMax > 0 ? config.driftMax : DEFAULT_CONFIG.driftMax
-  );
-  if (blendDraft.driftMax > 0) lastNonZeroDriftRef.current = blendDraft.driftMax;
   const blendDirtyRef = useRef(false);
   const blendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blendDraftRef = useRef(blendDraft);
@@ -102,36 +113,31 @@ export function Settings() {
     if (!dirtyRef.current) setLocal(buildLocal(config));
     if (!blendDirtyRef.current) {
       setBlendDraft({
-        peakPower: config.peakPower,
-        driftMax: config.driftMax,
+        cumulativeWeight: config.cumulativeWeight,
+        calibrationOffset: config.calibrationOffset,
       });
     }
   }, [config]);
 
-  const persistBlend = (next: {
-    peakPower: number;
-    driftMax: number;
-  }): Promise<void> => {
+  const persistBlend = (next: { cumulativeWeight: number; calibrationOffset: number }): Promise<void> => {
     const base = configRef.current;
     return setConfig({
       ...base,
-      peakPower: next.peakPower,
-      driftMax: next.driftMax,
+      cumulativeWeight: next.cumulativeWeight,
+      calibrationOffset: next.calibrationOffset,
     }).then((msg) => {
       if (msg) {
         setSaveError(msg);
         blendDirtyRef.current = false;
         setBlendDraft({
-          peakPower: configRef.current.peakPower,
-          driftMax: configRef.current.driftMax,
+          cumulativeWeight: configRef.current.cumulativeWeight,
+          calibrationOffset: configRef.current.calibrationOffset,
         });
       }
     });
   };
 
-  const updateBlend = (
-    patch: Partial<{ peakPower: number; driftMax: number }>
-  ) => {
+  const updateBlend = (patch: Partial<{ cumulativeWeight: number; calibrationOffset: number }>) => {
     if (!guard()) return;
     const next = { ...blendDraftRef.current, ...patch };
     blendDraftRef.current = next;
@@ -170,6 +176,11 @@ export function Settings() {
       const cat = CATEGORIES.find((c) => subGroup(c.key) === group);
       return cat ? cat.subs.map((s) => s.key) : null;
     }
+    if (group.startsWith("role:")) {
+      return ROLES.some((r) => roleGroup(r.id) === group)
+        ? ["vocal", "rap", "dance", "stage", "visual"]
+        : null;
+    }
     return null;
   };
 
@@ -190,7 +201,12 @@ export function Settings() {
       // Never persist a malformed group — this is what once poisoned the DB.
       if (g && groupKeysOk(subGroup(cat.key), g)) subWeights[cat.key] = { ...g };
     }
-    return setConfig({ ...base, subWeights }).then((msg) => {
+    const roleMatrix = { ...base.roleMatrix };
+    for (const r of ROLES) {
+      const g = next[roleGroup(r.id)];
+      if (g && groupKeysOk(roleGroup(r.id), g)) roleMatrix[r.id] = toCatRecord(g);
+    }
+    return setConfig({ ...base, subWeights, roleMatrix }).then((msg) => {
       if (msg) {
         setSaveError(msg);
         dirtyRef.current = false;
@@ -395,38 +411,145 @@ export function Settings() {
         })}
       </div>
 
-      {/* Tier 2 — 5-pillar power-mean */}
+      {/* Tier 2 — role matrix + synergy & cumulative blend */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Tier 2 — 5-pillar peak focus
+        Tier 2 — role archetypes & cumulative blend
       </h2>
       <p className="mt-1 text-[13px] text-mist">
-        All five pillars (Vocal, Rap, Dance, Stage Presence, Visual) are combined
-        directly without a role matrix. Raising any stat never lowers OVR.
+        Each role weighs the five categories differently — and always totals
+        100%. The best role from each of the 5 families combines via smooth role
+        synergy, then blends with the 5-pillar cumulative average. The Leader
+        tag is display-only and never enters the math.
       </p>
-      <div className="mt-4 max-w-md">
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
         <Panel>
+          <div className="flex flex-wrap gap-1.5">
+            {ROLES.filter((r) => !NON_SCORING_ROLES.includes(r.id)).map((r) => (
+              <button
+                key={r.id}
+                onClick={() => setActiveRole(r.id)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors",
+                  activeRole === r.id
+                    ? "bg-ink text-white"
+                    : "bg-sleeve text-mist hover:text-ink"
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-5 space-y-3">
+            {CATEGORIES.map((cat) => {
+              const w = sharesOf(roleGroup(activeRole))[cat.key] ?? 0;
+              return (
+                <div key={cat.key} className="flex items-center gap-4">
+                  <label
+                    htmlFor={`rm-${cat.key}`}
+                    className="w-32 shrink-0 text-[13px] font-medium"
+                  >
+                    {cat.label}
+                  </label>
+                  <input
+                    id={`rm-${cat.key}`}
+                    type="range" min={0} max={100} value={w}
+                    disabled={!isAdmin}
+                    onChange={(e) => setShare(roleGroup(activeRole), cat.key, Number(e.target.value))}
+                    className="flex-1 disabled:opacity-40"
+                  />
+                  <span className="tnum w-12 text-right text-[13px] font-semibold">
+                    {w}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-4 text-[12px] text-mist">
+            Editing the {roleLabel(activeRole)} archetype re-rates every idol holding that role.
+          </p>
+        </Panel>
+
+        <Panel title="Role synergy & cumulative blend">
           <div className="flex items-baseline justify-between text-[13px]">
-            <label htmlFor="peakPower" className="font-medium">
-              Peak focus (p)
+            <label htmlFor="cumulativeWeight" className="font-medium">
+              Cumulative 5-pillar share
             </label>
-            <span className="tnum font-semibold">p = {blendDraft.peakPower}</span>
+            <span className="tnum font-semibold">
+              {Math.round((1 - blendDraft.cumulativeWeight) * 100)}% Role /{" "}
+              {Math.round(blendDraft.cumulativeWeight * 100)}% Cumulative
+            </span>
           </div>
           <input
-            id="peakPower"
+            id="cumulativeWeight"
             type="range"
-            min={4}
-            max={24}
-            step={1}
-            value={blendDraft.peakPower}
+            min={0}
+            max={0.5}
+            step={0.05}
+            value={blendDraft.cumulativeWeight}
             disabled={!isAdmin}
-            onChange={(e) => updateBlend({ peakPower: Number(e.target.value) })}
+            onChange={(e) => updateBlend({ cumulativeWeight: Number(e.target.value) })}
             className="mt-1 w-full disabled:opacity-40"
           />
           <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            Controls how strongly the highest pillars dominate the craft score.
-            Lower values (4–10) reward balanced all-rounders; higher values
-            (16–24) spotlight peak specialists. Default is 12.
+            Blends smooth role synergy across all 5 role families with the
+            unweighted 5-pillar average. Lower values favor pure specialists;
+            higher values reward complete all-rounders. Raising any stat never
+            lowers OVR.
           </p>
+
+          <div className="mt-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="w-24 text-mist">Role synergy</span>
+              <div className="h-1.5 flex-1 rounded-full bg-line">
+                <div
+                  className="h-full rounded-full bg-holo"
+                  style={{ width: `${Math.round((1 - blendDraft.cumulativeWeight) * 100)}%` }}
+                />
+              </div>
+              <span className="tnum w-10 text-right text-mist">
+                {Math.round((1 - blendDraft.cumulativeWeight) * 100)}%
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="w-24 text-mist">Cumulative</span>
+              <div className="h-1.5 flex-1 rounded-full bg-line">
+                <div
+                  className="h-full rounded-full bg-punch"
+                  style={{ width: `${Math.round(blendDraft.cumulativeWeight * 100)}%` }}
+                />
+              </div>
+              <span className="tnum w-10 text-right text-mist">
+                {Math.round(blendDraft.cumulativeWeight * 100)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-line pt-4">
+            <div className="flex items-baseline justify-between text-[13px]">
+              <label htmlFor="calibrationOffset" className="font-medium">
+                Calibration offset
+              </label>
+              <span className="tnum font-semibold">
+                {blendDraft.calibrationOffset >= 0 ? "+" : ""}
+                {blendDraft.calibrationOffset.toFixed(2)} pts
+              </span>
+            </div>
+            <input
+              id="calibrationOffset"
+              type="range"
+              min={-2}
+              max={2}
+              step={0.05}
+              value={blendDraft.calibrationOffset}
+              disabled={!isAdmin}
+              onChange={(e) => updateBlend({ calibrationOffset: Number(e.target.value) })}
+              className="mt-1 w-full disabled:opacity-40"
+            />
+            <p className="mt-2 text-[12px] leading-relaxed text-mist">
+              Shifts every idol&apos;s craft score uniformly to tighten or loosen
+              the 90+ holo tier without changing relative rankings.
+            </p>
+          </div>
         </Panel>
       </div>
 
@@ -436,67 +559,24 @@ export function Settings() {
       </h2>
       <div className="mt-4 max-w-md">
         <Panel>
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
-            <div>
-              <label htmlFor="driftEnabled" className="text-[13px] font-semibold">
-                Enable popularity drift
-              </label>
-              <p className="text-[12px] text-mist">
-                Turn off to rate every idol on craft alone.
-              </p>
-            </div>
-            <button
-              id="driftEnabled"
-              type="button"
-              role="switch"
-              aria-checked={blendDraft.driftMax > 0}
-              disabled={!isAdmin}
-              onClick={() =>
-                updateBlend({
-                  driftMax: blendDraft.driftMax > 0 ? 0 : lastNonZeroDriftRef.current,
-                })
-              }
-              className={cn(
-                "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                blendDraft.driftMax > 0 ? "bg-punch" : "bg-line"
-              )}
-            >
-              <span
-                className={cn(
-                  "inline-block h-4 w-4 rounded-full bg-paper shadow-sm transition-transform",
-                  blendDraft.driftMax > 0 ? "translate-x-6" : "translate-x-1"
-                )}
-              />
-            </button>
-          </div>
-
-          <div className="mt-3 flex items-baseline justify-between text-[13px]">
+          <div className="flex items-baseline justify-between text-[13px]">
             <label htmlFor="drift" className="font-medium">Maximum drift</label>
-            <span className="tnum font-semibold">
-              {blendDraft.driftMax <= 0 ? "Off (0.0 pts)" : `±${blendDraft.driftMax.toFixed(1)} pts`}
-            </span>
+            <span className="tnum font-semibold">±{config.driftMax.toFixed(1)} pts</span>
           </div>
           <input
-            id="drift" type="range" min={0.5} max={4} step={0.5}
-            value={blendDraft.driftMax > 0 ? blendDraft.driftMax : lastNonZeroDriftRef.current}
-            disabled={!isAdmin || blendDraft.driftMax <= 0}
-            onChange={(e) => updateBlend({ driftMax: Number(e.target.value) })}
+            id="drift" type="range" min={0} max={4} step={0.5}
+            value={config.driftMax}
+            disabled={!isAdmin}
+            onChange={(e) => {
+              if (!guard()) return;
+              void setConfig({ ...config, driftMax: Number(e.target.value) })
+                .then((msg) => msg && setSaveError(msg));
+            }}
             className="mt-1 w-full disabled:opacity-40"
           />
           <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            {blendDraft.driftMax <= 0 ? (
-              "Popularity drift is disabled. Every idol is rated purely on craft."
-            ) : (
-              <>
-                Centered on the catalog&apos;s true median popularity (currently{" "}
-                <span className="tnum font-semibold text-ink">
-                  {popularityContext.median} pts
-                </span>{" "}
-                across {idols.length} idols). Idols above the median earn a bonus
-                up to +{blendDraft.driftMax.toFixed(1)} pts; idols below take a
-                penalty down to −{blendDraft.driftMax.toFixed(1)} pts.
-              </>
-            )}
+            Popularity of 50 pts is neutral. 100 pts adds the full bonus; 0 pts
+            subtracts it. Set to 0 to rate on craft alone.
           </p>
         </Panel>
       </div>
