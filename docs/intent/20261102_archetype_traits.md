@@ -1,7 +1,7 @@
 ---
 title: "Intent: MBTI-Style Archetype Traits"
 type: intent
-last_updated: 2026-11-02
+last_updated: 2026-12-25
 ---
 
 # Intent: MBTI-Style Archetype Traits
@@ -14,7 +14,7 @@ Gelar ini menggunakan **Nada Persona Panggung (Opsi 2)** yang langsung merangkum
 
 Sistem arketipe ini dihitung secara langsung di sisi front-end (runtime di dalam mesin kalkulasi [src/engine/ovr.ts](file:///home/eds/Code/k-profile/src/engine/ovr.ts)) dengan mengevaluasi 5 kategori atribut dasar idol (Vocal, Rap, Dance, Stage Presence, Visual) secara objektif dan matematis:
 
-1. **Evaluasi 5 Sumbu Atribut**: Sistem membaca nilai akhir 5 kategori atribut intrinsik (`cats`) milik idol.
+1. **Evaluasi 5 Sumbu Atribut (Dibulatkan Sesuai Tampilan)**: Sistem membaca nilai 5 kategori atribut intrinsik (`cats`) milik idol lalu membulatkannya (`Math.round`) agar persis sama dengan angka yang terlihat di pentagon chart — sehingga dua pilar yang tampak seri di grafik selalu diperlakukan seri.
 2. **Seleksi Batas Titik Tengah (`(max + min) / 2`)**: Dari 5 nilai kategori tersebut, sistem mencari nilai tertinggi (`max`) dan terendah (`min`), lalu menetapkan batas ambang keaktifan: `threshold = (max + min) / 2`.
 3. **Penentuan Keaktifan Sumbu**: Kategori dengan nilai `>= threshold` dinyatakan aktif (bernilai 1), sedangkan yang di bawah ambang dinyatakan non-aktif (bernilai 0). Karena `max` selalu `>= threshold`, minimal selalu ada 1 atribut yang aktif.
 4. **Pemetaan ke 31 Tipe Arketipe Katalog**: Kombinasi biner dari 5 sumbu aktif ini menghasilkan tepat 31 pola kemungkinan (`2⁵ - 1`). Setiap pola dipetakan ke 1 gelar arketipe resmi yang terkurasi.

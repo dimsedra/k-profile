@@ -91,6 +91,8 @@ interface EngineRow {
   sub_weights: Record<CategoryKey, Record<string, number>>;
   role_matrix: Record<string, Record<CategoryKey, number>>;
   role_decay: number | string;
+  cumulative_weight?: number | string | null;
+  calibration_offset?: number | string | null;
   drift_max: number | string;
   group_weight_mode: string | null;
 }
@@ -145,6 +147,14 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
     }
   }
   const roleDecay = Number(eng.role_decay);
+  const cumulativeWeight =
+    eng.cumulative_weight !== undefined && eng.cumulative_weight !== null
+      ? Number(eng.cumulative_weight)
+      : DEFAULT_CONFIG.cumulativeWeight;
+  const calibrationOffset =
+    eng.calibration_offset !== undefined && eng.calibration_offset !== null
+      ? Number(eng.calibration_offset)
+      : DEFAULT_CONFIG.calibrationOffset;
   const driftMax = Number(eng.drift_max);
   const groupWeightMode =
     eng.group_weight_mode === "equal" ? "equal" : DEFAULT_CONFIG.groupWeightMode;
@@ -152,6 +162,14 @@ function sanitizeEngine(eng: EngineRow): EngineConfig {
     subWeights,
     roleMatrix,
     roleDecay: Number.isFinite(roleDecay) ? roleDecay : DEFAULT_CONFIG.roleDecay,
+    cumulativeWeight:
+      Number.isFinite(cumulativeWeight) && cumulativeWeight >= 0 && cumulativeWeight <= 0.5
+        ? cumulativeWeight
+        : DEFAULT_CONFIG.cumulativeWeight,
+    calibrationOffset:
+      Number.isFinite(calibrationOffset) && calibrationOffset >= -2 && calibrationOffset <= 2
+        ? calibrationOffset
+        : DEFAULT_CONFIG.calibrationOffset,
     driftMax: Number.isFinite(driftMax) ? driftMax : DEFAULT_CONFIG.driftMax,
     groupWeightMode,
   };
@@ -652,6 +670,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             sub_weights: cfg.subWeights,
             role_matrix: cfg.roleMatrix,
             role_decay: cfg.roleDecay,
+            cumulative_weight: cfg.cumulativeWeight,
+            calibration_offset: cfg.calibrationOffset,
             drift_max: cfg.driftMax,
             group_weight_mode: cfg.groupWeightMode,
             updated_at: new Date().toISOString(),

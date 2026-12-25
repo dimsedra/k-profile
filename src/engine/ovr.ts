@@ -1,11 +1,11 @@
 /* ------------------------------------------------------------------ */
 /* K-Profile rating engine                                             */
 /* Tier 1  Atomic sub-attributes roll up into 5 parent categories.     */
-/* Tier 2  Ranked Role Decay: role scores are sorted best-first and    */
-/*         combined with normalized geometric decay weights, so        */
-/*         specialists are judged on their craft and all-rounders      */
-/*         earn every extra role — no stacking exploits, no penalty    */
-/*         for versatility.                                            */
+/* Tier 2  Role Synergy + Cumulative Breadth:                          */
+/*         Best role per unique family (5 families) combined via       */
+/*         smooth Log-Sum-Exp synergy (monotonic, no cliff, no         */
+/*         penalty for versatility), blended with the 5-pillar         */
+/*         cumulative average and a tunable calibration offset.        */
 /* Tier 3  Popularity Drift: a subtle modifier of at most ±driftMax.   */
 /* ------------------------------------------------------------------ */
 
@@ -159,13 +159,20 @@ export interface EngineConfig {
   subWeights: Record<CategoryKey, Record<string, number>>;
   /** role archetype matrix: category emphasis per role (relative) */
   roleMatrix: Record<string, Record<CategoryKey, number>>;
-  /** geometric decay factor between ranked roles (0.25–0.85) */
+  /** legacy geometric decay factor retained for DB compatibility */
   roleDecay: number;
+  /** share of 5-pillar cumulative mean blended with role synergy (0–0.50) */
+  cumulativeWeight: number;
+  /** global calibration offset in OVR points (-2.0 to +2.0) */
+  calibrationOffset: number;
   /** maximum OVR points popularity can drift, plus or minus */
   driftMax: number;
   /** how members pull group combined stats: by popularity or equal */
   groupWeightMode: "popularity" | "equal";
 }
+
+/** Smooth temperature for Log-Sum-Exp role synergy across the 5 role families */
+export const ROLE_SYNERGY_TEMP = 1.2;
 
 export const DEFAULT_CONFIG: EngineConfig = {
   subWeights: {
@@ -190,6 +197,8 @@ export const DEFAULT_CONFIG: EngineConfig = {
     leader: { vocal: 20, rap: 10, dance: 20, stage: 30, visual: 20 },
   },
   roleDecay: 0.5,
+  cumulativeWeight: 0.25,
+  calibrationOffset: 0.15,
   driftMax: 2,
   groupWeightMode: "popularity",
 };
@@ -374,21 +383,23 @@ export const ARCHETYPES: Record<string, ArchetypeDef> = {
   },
 };
 
-/** Compute 5-axis midrange archetype trait from parent category scores */
+/** Compute 5-axis midrange archetype trait from rounded displayed category scores */
 export function computeArchetype(cats: Record<CategoryKey, number>): ArchetypeResult {
   const catKeys = CATEGORIES.map((c) => c.key);
+  const rounded = {} as Record<CategoryKey, number>;
   for (const k of catKeys) {
     if (typeof cats[k] !== "number" || !Number.isFinite(cats[k])) {
       throw new Error(`Invalid category score for archetype calculation: ${k}`);
     }
+    rounded[k] = Math.round(cats[k]);
   }
 
-  const scores = catKeys.map((k) => cats[k]);
+  const scores = catKeys.map((k) => rounded[k]);
   const max = Math.max(...scores);
   const min = Math.min(...scores);
   const threshold = (max + min) / 2;
 
-  const activeCategories = catKeys.filter((k) => cats[k] >= threshold);
+  const activeCategories = catKeys.filter((k) => rounded[k] >= threshold);
   const key = activeCategories.join("+");
 
   const def = ARCHETYPES[key];
@@ -407,63 +418,90 @@ export function computeArchetype(cats: Record<CategoryKey, number>): ArchetypeRe
 
 export interface OvrBreakdown {
   cats: Record<CategoryKey, number>;
-  /** Midrange cutoff (max + min) / 2 across 11 functional roles */
-  threshold: number;
-  /** ranked best-first with the normalized decay weight actually applied */
+  /** Best role per unique family (5 families), ranked best-first with smooth synergy share */
   roleScores: { roleId: string; score: number; weight: number }[];
+  /** Highest role score across the 5 families */
+  peakRoleScore: number;
+  /** Smooth Log-Sum-Exp versatility synergy added above peakRoleScore */
+  roleSynergy: number;
+  /** Combined role score: peakRoleScore + roleSynergy */
+  roleSynergyScore: number;
+  /** Unweighted mean of the 5 parent category scores */
+  cumulativeMean: number;
   base: number;
   drift: number;
   rawOvr: number;
   ovr: number;
-  /** MBTI-style archetype trait computed from 5 parent categories */
+  /** MBTI-style archetype trait computed from 5 rounded parent categories */
   archetype: ArchetypeResult;
 }
 
-/** Full three-tier calculation based on natural archetype discovery */
+/** Full three-tier calculation: Role Synergy (LSE) + 5-Pillar Cumulative Mean + Popularity Drift */
 export function computeOvr(idol: Idol, cfg: EngineConfig): OvrBreakdown {
-  if (!Number.isFinite(cfg.roleDecay) || cfg.roleDecay <= 0) {
-    throw new Error("Invalid roleDecay in EngineConfig");
+  if (!Number.isFinite(cfg.cumulativeWeight) || cfg.cumulativeWeight < 0 || cfg.cumulativeWeight > 1) {
+    throw new Error("Invalid cumulativeWeight in EngineConfig");
+  }
+  if (!Number.isFinite(cfg.calibrationOffset)) {
+    throw new Error("Invalid calibrationOffset in EngineConfig");
   }
 
   const cats = categoryScores(idol, cfg);
   const archetype = computeArchetype(cats);
 
-  // Tier 2 — Evaluate all 11 functional roles
+  // Tier 2a — Best role per unique family across all 11 functional roles
   const allScored = SCORING_ROLES.map((r) => ({
     id: r.id,
     family: r.family,
     score: roleScore(cats, r.id, cfg),
   })).sort((a, b) => b.score - a.score);
 
-  const max = allScored[0].score;
-  const min = allScored[allScored.length - 1].score;
-  const threshold = (max + min) / 2;
-
-  // Single-pass filter: score >= threshold AND unique per family
   const seenFamilies = new Set<RoleFamily>();
-  const qualified: { id: string; score: number }[] = [];
+  const familyBest: { id: string; score: number }[] = [];
   for (const item of allScored) {
-    if (item.score >= threshold && !seenFamilies.has(item.family)) {
+    if (!seenFamilies.has(item.family)) {
       seenFamilies.add(item.family);
-      qualified.push({ id: item.id, score: item.score });
+      familyBest.push({ id: item.id, score: item.score });
     }
   }
 
-  const raw = qualified.map((_, i) => Math.pow(cfg.roleDecay, i));
-  const totalWeight = raw.reduce((s, w) => s + w, 0);
-  const roleScores = qualified.map((r, i) => ({
+  const peakRoleScore = familyBest[0].score;
+  const expTerms = familyBest.map((r) => Math.exp((r.score - peakRoleScore) / ROLE_SYNERGY_TEMP));
+  const sumExp = expTerms.reduce((s, v) => s + v, 0);
+  const roleSynergy = ROLE_SYNERGY_TEMP * Math.log(sumExp);
+  const roleSynergyScore = peakRoleScore + roleSynergy;
+
+  const roleScores = familyBest.map((r, i) => ({
     roleId: r.id,
     score: r.score,
-    weight: raw[i] / totalWeight,
+    weight: expTerms[i] / sumExp,
   }));
-  const base = roleScores.reduce((s, r) => s + r.score * r.weight, 0);
+
+  // Tier 2b — 5-pillar cumulative mean & calibrated blend
+  const catValues = CATEGORIES.map((c) => cats[c.key]);
+  const cumulativeMean = catValues.reduce((s, v) => s + v, 0) / catValues.length;
+  const base =
+    (1 - cfg.cumulativeWeight) * roleSynergyScore +
+    cfg.cumulativeWeight * cumulativeMean +
+    cfg.calibrationOffset;
 
   // Tier 3 — Popularity Drift
   const drift = ((idol.popularity - 50) / 50) * cfg.driftMax;
   const rawOvr = Math.max(40, Math.min(99, base + drift));
   const ovr = Math.round(rawOvr);
 
-  return { cats, threshold, roleScores, base, drift, rawOvr, ovr, archetype };
+  return {
+    cats,
+    roleScores,
+    peakRoleScore,
+    roleSynergy,
+    roleSynergyScore,
+    cumulativeMean,
+    base,
+    drift,
+    rawOvr,
+    ovr,
+    archetype,
+  };
 }
 
 export const ovrOf = (idol: Idol, cfg: EngineConfig) => computeOvr(idol, cfg).ovr;

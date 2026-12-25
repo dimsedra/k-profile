@@ -94,6 +94,15 @@ export function Settings() {
   const configRef = useRef(config);
   configRef.current = config;
 
+  const [blendDraft, setBlendDraft] = useState({
+    cumulativeWeight: config.cumulativeWeight,
+    calibrationOffset: config.calibrationOffset,
+  });
+  const blendDirtyRef = useRef(false);
+  const blendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blendDraftRef = useRef(blendDraft);
+  blendDraftRef.current = blendDraft;
+
   useEffect(() => {
     localRef.current = local;
   }, [local]);
@@ -102,7 +111,46 @@ export function Settings() {
   // but never while the user is mid-drag.
   useEffect(() => {
     if (!dirtyRef.current) setLocal(buildLocal(config));
+    if (!blendDirtyRef.current) {
+      setBlendDraft({
+        cumulativeWeight: config.cumulativeWeight,
+        calibrationOffset: config.calibrationOffset,
+      });
+    }
   }, [config]);
+
+  const persistBlend = (next: { cumulativeWeight: number; calibrationOffset: number }): Promise<void> => {
+    const base = configRef.current;
+    return setConfig({
+      ...base,
+      cumulativeWeight: next.cumulativeWeight,
+      calibrationOffset: next.calibrationOffset,
+    }).then((msg) => {
+      if (msg) {
+        setSaveError(msg);
+        blendDirtyRef.current = false;
+        setBlendDraft({
+          cumulativeWeight: configRef.current.cumulativeWeight,
+          calibrationOffset: configRef.current.calibrationOffset,
+        });
+      }
+    });
+  };
+
+  const updateBlend = (patch: Partial<{ cumulativeWeight: number; calibrationOffset: number }>) => {
+    if (!guard()) return;
+    const next = { ...blendDraftRef.current, ...patch };
+    blendDraftRef.current = next;
+    setBlendDraft(next);
+    blendDirtyRef.current = true;
+    setSaving(true);
+    if (blendTimerRef.current) clearTimeout(blendTimerRef.current);
+    blendTimerRef.current = setTimeout(() => {
+      blendTimerRef.current = null;
+      blendDirtyRef.current = false;
+      void persistBlend(blendDraftRef.current).then(() => setSaving(false));
+    }, 600);
+  };
 
   // Flush a pending debounced save on unmount — otherwise dragging a
   // slider and navigating away within the debounce window silently drops it.
@@ -112,6 +160,11 @@ export function Settings() {
       if (dirtyRef.current && localRef.current) {
         dirtyRef.current = false;
         void persistShares(localRef.current).then(() => setSaving(false));
+      }
+      if (blendTimerRef.current) clearTimeout(blendTimerRef.current);
+      if (blendDirtyRef.current) {
+        blendDirtyRef.current = false;
+        void persistBlend(blendDraftRef.current).then(() => setSaving(false));
       }
     },
     []
@@ -358,14 +411,15 @@ export function Settings() {
         })}
       </div>
 
-      {/* Tier 2 — role matrix + decay */}
+      {/* Tier 2 — role matrix + synergy & cumulative blend */}
       <h2 className="mt-10 font-display text-[16px] font-semibold">
-        Tier 2 — role archetypes & ranked decay
+        Tier 2 — role archetypes & cumulative blend
       </h2>
       <p className="mt-1 text-[13px] text-mist">
         Each role weighs the five categories differently — and always totals
-        100%. Roles are then ranked best-first per idol and blended with
-        decay weights. The Leader tag is display-only and never enters the math.
+        100%. The best role from each of the 5 families combines via smooth role
+        synergy, then blends with the 5-pillar cumulative average. The Leader
+        tag is display-only and never enters the math.
       </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
         <Panel>
@@ -415,48 +469,86 @@ export function Settings() {
           </p>
         </Panel>
 
-        <Panel title="Ranked role decay">
+        <Panel title="Role synergy & cumulative blend">
           <div className="flex items-baseline justify-between text-[13px]">
-            <label htmlFor="decay" className="font-medium">Decay factor</label>
-            <span className="tnum font-semibold">{config.roleDecay.toFixed(2)}</span>
+            <label htmlFor="cumulativeWeight" className="font-medium">
+              Cumulative 5-pillar share
+            </label>
+            <span className="tnum font-semibold">
+              {Math.round((1 - blendDraft.cumulativeWeight) * 100)}% Role /{" "}
+              {Math.round(blendDraft.cumulativeWeight * 100)}% Cumulative
+            </span>
           </div>
           <input
-            id="decay" type="range" min={0.25} max={0.85} step={0.05}
-            value={config.roleDecay}
+            id="cumulativeWeight"
+            type="range"
+            min={0}
+            max={0.5}
+            step={0.05}
+            value={blendDraft.cumulativeWeight}
             disabled={!isAdmin}
-            onChange={(e) => {
-              if (!guard()) return;
-              void setConfig({ ...config, roleDecay: Number(e.target.value) })
-                .then((msg) => msg && setSaveError(msg));
-            }}
+            onChange={(e) => updateBlend({ cumulativeWeight: Number(e.target.value) })}
             className="mt-1 w-full disabled:opacity-40"
           />
           <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            Each further role counts {Math.round(config.roleDecay * 100)}% as much
-            as the one above it, then weights are normalized. Low values favor
-            pure specialists; high values reward genuine all-rounders. Because the
-            blend is normalized and roles are ranked by measured score, stacking
-            weak roles can only lower a rating — never inflate it.
+            Blends smooth role synergy across all 5 role families with the
+            unweighted 5-pillar average. Lower values favor pure specialists;
+            higher values reward complete all-rounders. Raising any stat never
+            lowers OVR.
           </p>
+
           <div className="mt-4 space-y-1.5">
-            {[0, 1, 2].map((i) => {
-              const raw = [0, 1, 2].map((j) => Math.pow(config.roleDecay, j));
-              const total = raw.reduce((s, v) => s + v, 0);
-              return (
-                <div key={i} className="flex items-center gap-2 text-[12px]">
-                  <span className="tnum w-12 text-mist">Role {i + 1}</span>
-                  <div className="h-1.5 flex-1 rounded-full bg-line">
-                    <div
-                      className="h-full rounded-full bg-holo"
-                      style={{ width: `${(raw[i] / total) * 100}%` }}
-                    />
-                  </div>
-                  <span className="tnum w-10 text-right text-mist">
-                    {Math.round((raw[i] / total) * 100)}%
-                  </span>
-                </div>
-              );
-            })}
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="w-24 text-mist">Role synergy</span>
+              <div className="h-1.5 flex-1 rounded-full bg-line">
+                <div
+                  className="h-full rounded-full bg-holo"
+                  style={{ width: `${Math.round((1 - blendDraft.cumulativeWeight) * 100)}%` }}
+                />
+              </div>
+              <span className="tnum w-10 text-right text-mist">
+                {Math.round((1 - blendDraft.cumulativeWeight) * 100)}%
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="w-24 text-mist">Cumulative</span>
+              <div className="h-1.5 flex-1 rounded-full bg-line">
+                <div
+                  className="h-full rounded-full bg-punch"
+                  style={{ width: `${Math.round(blendDraft.cumulativeWeight * 100)}%` }}
+                />
+              </div>
+              <span className="tnum w-10 text-right text-mist">
+                {Math.round(blendDraft.cumulativeWeight * 100)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-line pt-4">
+            <div className="flex items-baseline justify-between text-[13px]">
+              <label htmlFor="calibrationOffset" className="font-medium">
+                Calibration offset
+              </label>
+              <span className="tnum font-semibold">
+                {blendDraft.calibrationOffset >= 0 ? "+" : ""}
+                {blendDraft.calibrationOffset.toFixed(2)} pts
+              </span>
+            </div>
+            <input
+              id="calibrationOffset"
+              type="range"
+              min={-2}
+              max={2}
+              step={0.05}
+              value={blendDraft.calibrationOffset}
+              disabled={!isAdmin}
+              onChange={(e) => updateBlend({ calibrationOffset: Number(e.target.value) })}
+              className="mt-1 w-full disabled:opacity-40"
+            />
+            <p className="mt-2 text-[12px] leading-relaxed text-mist">
+              Shifts every idol&apos;s craft score uniformly to tighten or loosen
+              the 90+ holo tier without changing relative rankings.
+            </p>
           </div>
         </Panel>
       </div>

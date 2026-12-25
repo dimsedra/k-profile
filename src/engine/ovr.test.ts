@@ -4,6 +4,7 @@ import {
   ROLES,
   SCORING_ROLES,
   DEFAULT_CONFIG,
+  ROLE_SYNERGY_TEMP,
   roleScore,
   computeOvr,
   ARCHETYPES,
@@ -107,7 +108,7 @@ describe("BP-OVR-001: Functional Role Pool & Role Scoring", () => {
   });
 });
 
-describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
+describe("BP-OVR-002: Role Synergy + Cumulative Blend OVR Calculation", () => {
   const makeIdol = (attrs: Record<string, number>, roles: string[] = ["mainVocal"]): Idol => ({
     id: 1,
     stageName: "Test Idol",
@@ -146,21 +147,61 @@ describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
     assert.ok(Math.abs(totalWeight - 1.0) < 1e-6);
   });
 
-  test("uniform attributes yield exactly 5 roles across the 5 distinct families", () => {
-    const attrs: Record<string, number> = {
+  test("computes exact Role Synergy + Cumulative blend and respects config knobs", () => {
+    const uniform80: Record<string, number> = {
       "vocal.technique": 80, "vocal.range": 80, "vocal.tone": 80, "vocal.stability": 80,
       "rap.flow": 80, "rap.speed": 80, "rap.diction": 80, "rap.delivery": 80,
       "dance.precision": 80, "dance.power": 80, "dance.flexibility": 80, "dance.musicality": 80,
       "stage.charisma": 80, "stage.expression": 80, "stage.engagement": 80, "stage.energy": 80,
       "visual.harmony": 80, "visual.silhouette": 80, "visual.styling": 80, "visual.camera": 80,
     };
-    const idol = makeIdol(attrs);
-    const breakdown = computeOvr(idol, DEFAULT_CONFIG);
+    const idol = makeIdol(uniform80);
+    const b = computeOvr(idol, DEFAULT_CONFIG);
 
-    assert.equal(breakdown.roleScores.length, 5);
-    assert.equal(breakdown.base, 80);
-    assert.equal(breakdown.ovr, 80);
-    assert.equal(breakdown.threshold, 80);
+    // All 5 families equal 80 => synergy = T * ln(5), base = 0.75*(80 + synergy) + 0.25*80 + 0.15
+    const expectedSynergy = ROLE_SYNERGY_TEMP * Math.log(5);
+    const expectedBase =
+      (1 - DEFAULT_CONFIG.cumulativeWeight) * (80 + expectedSynergy) +
+      DEFAULT_CONFIG.cumulativeWeight * 80 +
+      DEFAULT_CONFIG.calibrationOffset;
+
+    assert.equal(b.roleScores.length, 5);
+    assert.equal(b.peakRoleScore, 80);
+    assert.equal(b.cumulativeMean, 80);
+    assert.ok(Math.abs(b.roleSynergy - expectedSynergy) < 1e-9);
+    assert.ok(Math.abs(b.base - expectedBase) < 1e-9);
+    const totalWeight = b.roleScores.reduce((s, r) => s + r.weight, 0);
+    assert.ok(Math.abs(totalWeight - 1.0) < 1e-6);
+
+    // Changing calibrationOffset shifts base and rawOvr 1-for-1
+    const shifted = computeOvr(idol, { ...DEFAULT_CONFIG, calibrationOffset: -1.0 });
+    assert.ok(Math.abs(shifted.base - (b.base - 1.15)) < 1e-9);
+
+    // Changing cumulativeWeight shifts the blend toward cumulativeMean (lowering uniform synergy lift)
+    const pureRole = computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: 0, calibrationOffset: 0 });
+    const halfCum = computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: 0.5, calibrationOffset: 0 });
+    assert.ok(Math.abs(pureRole.base - (80 + expectedSynergy)) < 1e-9);
+    assert.ok(Math.abs(halfCum.base - (80 + 0.5 * expectedSynergy)) < 1e-9);
+  });
+
+  test("strictly monotonic: improving any secondary pillar never lowers OVR", () => {
+    const baseAttrs: Record<string, number> = {
+      "vocal.technique": 95, "vocal.range": 95, "vocal.tone": 95, "vocal.stability": 95,
+      "rap.flow": 75, "rap.speed": 75, "rap.diction": 75, "rap.delivery": 75,
+      "dance.precision": 75, "dance.power": 75, "dance.flexibility": 75, "dance.musicality": 75,
+      "stage.charisma": 85, "stage.expression": 85, "stage.engagement": 85, "stage.energy": 85,
+      "visual.harmony": 75, "visual.silhouette": 75, "visual.styling": 75, "visual.camera": 75,
+    };
+    const boostedVisualAttrs = {
+      ...baseAttrs,
+      "visual.harmony": 88, "visual.silhouette": 88, "visual.styling": 88, "visual.camera": 88,
+    };
+
+    const specialist = computeOvr(makeIdol(baseAttrs), DEFAULT_CONFIG);
+    const versatile = computeOvr(makeIdol(boostedVisualAttrs), DEFAULT_CONFIG);
+
+    assert.ok(versatile.rawOvr > specialist.rawOvr);
+    assert.ok(versatile.ovr >= specialist.ovr);
   });
 
   test("core invariant: idol.roles mutation has zero effect on computeOvr", () => {
@@ -183,18 +224,28 @@ describe("BP-OVR-002: Midrange Archetype Selection & OVR Calculation", () => {
     assert.equal(resA.ovr, resB.ovr);
     assert.equal(resA.ovr, resC.ovr);
     assert.equal(resA.base, resB.base);
-    assert.equal(resA.threshold, resB.threshold);
     assert.deepEqual(resA.roleScores, resB.roleScores);
     assert.deepEqual(resA.roleScores, resC.roleScores);
   });
 
-  test("fails fast on invalid roleDecay in EngineConfig", () => {
+  test("fails fast on invalid cumulativeWeight or calibrationOffset in EngineConfig", () => {
     const idol = makeIdol({});
-    const badCfg = { ...DEFAULT_CONFIG, roleDecay: 0 };
-    assert.throws(() => computeOvr(idol, badCfg), /Invalid roleDecay in EngineConfig/);
-
-    const nanCfg = { ...DEFAULT_CONFIG, roleDecay: NaN };
-    assert.throws(() => computeOvr(idol, nanCfg), /Invalid roleDecay in EngineConfig/);
+    assert.throws(
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: -0.1 }),
+      /Invalid cumulativeWeight in EngineConfig/
+    );
+    assert.throws(
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: 1.1 }),
+      /Invalid cumulativeWeight in EngineConfig/
+    );
+    assert.throws(
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, cumulativeWeight: NaN }),
+      /Invalid cumulativeWeight in EngineConfig/
+    );
+    assert.throws(
+      () => computeOvr(idol, { ...DEFAULT_CONFIG, calibrationOffset: NaN }),
+      /Invalid calibrationOffset in EngineConfig/
+    );
   });
 
   test("rawOvr preserves unrounded precision while ovr stays rounded and clamped", () => {
@@ -292,6 +343,12 @@ describe("BP-ARCH-001: 31-Type Archetype Catalog & 5-Axis Midrange Calculation",
     assert.equal(uniform.title, "All-Rounder");
     assert.equal(uniform.threshold, 75);
     assert.equal(uniform.activeCategories.length, 5);
+
+    // Rounded display parity: 84.75 and 84.99 both display as 85 -> both qualify (Headliner)
+    const roundedTie = computeArchetype({ vocal: 92.82, rap: 81.6, dance: 76.8, stage: 84.75, visual: 84.99 });
+    assert.equal(roundedTie.key, "vocal+stage+visual");
+    assert.equal(roundedTie.title, "Headliner");
+    assert.equal(roundedTie.threshold, 85);
   });
 
   test("computeOvr attaches archetype result into OvrBreakdown", () => {

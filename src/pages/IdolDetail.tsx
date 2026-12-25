@@ -202,9 +202,9 @@ export function IdolDetail({ id }: { id: number }) {
                   </div>
 
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-mist">
-                    Qualified roles (decay {config.roleDecay.toFixed(2)})
+                    Role synergy ({Math.round((1 - config.cumulativeWeight) * 100)}%)
                   </p>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {breakdown.roleScores.map((r, i) => (
                       <div
                         key={r.roleId}
@@ -217,7 +217,7 @@ export function IdolDetail({ id }: { id: number }) {
                           <div
                             className={cn(
                               "h-full rounded-full",
-                              i === 0 ? "bg-holo" : i === 1 ? "bg-holo/75" : "bg-holo/50"
+                              i === 0 ? "bg-holo" : i === 1 ? "bg-holo/75" : "bg-holo/45"
                             )}
                             style={{ width: `${Math.max(4, Math.round(r.weight * 100))}%` }}
                           />
@@ -229,27 +229,48 @@ export function IdolDetail({ id }: { id: number }) {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-2.5 tnum text-[11px] text-mist">
-                    Cutoff (max+min)/2 = {breakdown.threshold.toFixed(2)} · Base craft = {breakdown.base.toFixed(2)}
+                  <p className="mt-2 tnum text-[11px] text-mist">
+                    Peak {breakdown.peakRoleScore.toFixed(2)} + synergy {breakdown.roleSynergy.toFixed(2)} ={" "}
+                    <span className="font-semibold text-ink">{breakdown.roleSynergyScore.toFixed(2)}</span>
                   </p>
 
                   <div className="my-2.5 h-px bg-line" />
 
-                  <div className="flex items-center justify-between text-[12px] tnum">
-                    <span className="text-mist">Popularity drift ({idol.popularity} pts)</span>
-                    <span
-                      className={cn(
-                        "font-bold",
-                        breakdown.drift > 0
-                          ? "text-emerald-600"
-                          : breakdown.drift < 0
-                            ? "text-punch"
-                            : "text-mist"
-                      )}
-                    >
-                      {breakdown.drift >= 0 ? "+" : ""}
-                      {breakdown.drift.toFixed(2)}
-                    </span>
+                  <div className="space-y-1.5 text-[12px] tnum">
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">
+                        5-pillar cumulative ({Math.round(config.cumulativeWeight * 100)}%)
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {breakdown.cumulativeMean.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">
+                        Base craft{" "}
+                        {config.calibrationOffset !== 0 &&
+                          `(${config.calibrationOffset > 0 ? "+" : ""}${config.calibrationOffset.toFixed(2)})`}
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {breakdown.base.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist">Popularity drift ({idol.popularity} pts)</span>
+                      <span
+                        className={cn(
+                          "font-bold",
+                          breakdown.drift > 0
+                            ? "text-emerald-600"
+                            : breakdown.drift < 0
+                              ? "text-punch"
+                              : "text-mist"
+                        )}
+                      >
+                        {breakdown.drift >= 0 ? "+" : ""}
+                        {breakdown.drift.toFixed(2)}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="mt-2.5 flex items-center justify-between rounded-lg bg-sleeve px-2.5 py-2 text-[12px] font-bold text-ink tnum">
