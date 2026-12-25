@@ -1,271 +1,235 @@
 ---
-title: "RFC-001: A&R Scouting & Management-Game OVR Engine"
+title: "RFC-001: Unified A&R Scouting System — OVR, Natural Roles, Earned Archetypes & Lineup Synergy"
 status: Draft
 date: 2026-12-26
 ---
 
-# RFC-001: A&R Scouting & Management-Game OVR Engine
+# RFC-001: Unified A&R Scouting System — OVR, Natural Roles, Earned Archetypes & Lineup Synergy
 
 ## TL;DR
 
-Proposal ini merombak filosofi dan mesin perhitungan **Overall Rating (OVR)** K-Profile agar bekerja selayaknya mata seorang **A&R Scout / Direktur Agensi di game manajemen** (seperti *Football Manager* atau *NBA 2K*), bukan sekadar kalkulator rata-rata lima pilar. Tanpa mengubah satu pun dari 20 sub-atribut yang sudah ada di database, mesin baru ini membaca langsung kombinasi 20 sub-atribut ke dalam **8 Profil Fungsi Panggung K-Pop nyata**, memisahkan kodrat **Jalur Keahlian (*Craft*)** dari **Daya Tarik Panggung (*Idol Factor*)**, serta memberikan **Bonus Fleksibilitas Lineup (*Lineup Flex Bonus*)** yang murni bersifat aditif — sehingga spesialis kelas dunia tidak lagi ketarik turun oleh jalur yang bukan tugasnya, sementara kasta tertinggi (*Holo 90+*) hanya bisa ditembus oleh *Ace* yang punya senjata mematikan sekaligus kesiapan panggung utuh.
+Proposal ini merombak total cara K-Profile menilai dan menceritakan seorang idol maupun grup agar terasa seperti **game manajemen agensi & A&R scouting K-Pop sejati** (*Football Manager* / *NBA 2K* versi industri idol). Alih-alih punya tiga sistem terpisah yang sering bertabrakan (jabatan manual `idol.roles`, rumus rata-rata OVR, dan arketipe `(max + min) / 2`), seluruh aplikasi disatukan di atas **satu mesin scouting berbasis 20 sub-atribut** yang menggerakkan empat hal sekaligus:
+
+1. **10 Profil Gaya Panggung (*Signature Scouting Profiles*):** Dua gaya kontras di masing-masing 5 domain agar sub-atribut benar-benar menentukan identitas (misal *Vocal Powerhouse* vs *Sonic Siren*, *Choreo Dynamo* vs *Groove Stylist*, *Visual Muse* vs *Concept Chameleon*).
+2. **OVR Berbasis Nilai Rekrut A&R (`Primary Weapon` + `Stage Readiness` + `Lineup Flex Bonus`):** Menghargai spesialis kelas dunia tanpa menghukumnya di jalur yang bukan tugasnya, sambil mengunci kasta *Holo (`90+`)* khusus untuk paket superstar utuh.
+3. **Pemisahan *Official Agency Billing* vs *Natural Scouted Roles*:** Mendukung realita grup Gen 4/5 yang sering debut tanpa posisi resmi, sekaligus memunculkan insight *"Underutilized Talent"* saat bakat alami idol melampaui jabatan agensinya.
+4. **Sistem *Earned Build Archetype* & *Group Lineup Synergy*:** Mengganti rumus arketipe `(max + min) / 2` (yang membuat rookie rata `70` disebut *All-Rounder*) dengan standar kelayakan absolut menuju gelar puncak **`Hexagonal Ace`**, serta mengganti rata-rata grup pukul rata dengan sistem **pembagian tugas (*Division of Labor*)** layaknya lagu K-Pop sungguhan.
 
 ---
 
-## Masalah & Konteks Saat Ini
+## Masalah Struktural di Sistem Sekarang (Kenapa Imersinya Bocor?)
 
-Ketika kita menguji perilaku angka OVR di K-Profile dari kacamata pencari bakat (scouting) K-Pop, ada tiga masalah struktural yang membuat angka OVR sering berlawanan dengan intuisi dunia nyata:
+Jika kita melihat seluruh pengalaman K-Profile hari ini dengan kacamata direktur A&R, ada **empat kebocoran imersi** yang sebenarnya saling berkaitan:
 
-### 1. Paradoks "Pemain Tanggung Mengalahkan Spesialis Elit"
-Di dunia K-Pop nyata, seorang **Main Vocalist berkaliber 91** (dengan *Stage Presence* 78, *Visual* 74, *Dance* 70, dan *Rap* 54) adalah tulang punggung suara sebuah grup besar. Tidak ada satu pun produser musik yang menghukum vokalis utama karena tidak bisa *speed rap*.
+### 1. OVR: Pemain Serba Tanggung Mengalahkan Spesialis Elit
+Pada sistem lama, seorang **Main Vocalist berkaliber 91** (Stage 78, Visual 74, Dance 70, Rap 54) ketarik turun dua kali oleh pencampuran matriks role dan rata-rata kumulatif 5 pilar hingga jatuh ke **OVR 81** — kalah dari idol fiktif **rata 80 di semua lini (`OVR 82`)** yang tidak punya satu pun *killing part* di panggung. Selain itu, 20 sub-atribut langsung dirata-rata di awal sehingga vokalis warna suara khas (*Tone color* 94, *Range* 73) dan penari spesialis satu kutub (*Power* 94, *Flexibility* 74) kehilangan ketajamannya.
 
-Namun pada pola pencampuran matriks 5 pilar + rata-rata kumulatif saat ini:
-- Skor peran `Main Vocalist` sendiri masih mencampur *Rap*, *Dance*, dan *Visual* sehingga nilai 91 tadi langsung tergerus ke ~82.8.
-- Lalu pencampuran rata-rata kumulatif 5 pilar (`73.4`) menariknya turun sekali lagi menjadi **OVR 81**.
-- Sebaliknya, idol fiktif yang **datar 80 di semua sub-atribut** — tidak punya *killing part*, tidak bisa pegang *high note*, tidak menonjol di *dance break*, dan tidak jadi magnet fancam — justru mendapat bonus sinergi menjadi **OVR 82**.
+### 2. Archetype `(max + min) / 2`: Rookie Rata 70 Jadi "All-Rounder" & Latihan Malah Menghapus Keahlian
+Rumus arketipe saat ini menentukan pilar aktif menggunakan garis tengah relatif `threshold = (max + min) / 2`. Di balik kesederhanaannya, rumus ini menyimpan dua bug logika scouting yang fatal:
+- **Inflasi Rookie Datar:** Idol *rookie* dengan nilai `70 / 70 / 70 / 70 / 70` memiliki `max = 70, min = 70` → `threshold = 70`. Kelima pilarnya dinyatakan aktif sehingga rookie OVR 70 langsung menyandang gelar tertinggi **"All-Rounder: *Unrivaled master excelling across every single pillar of idol craft*"**.
+- **Hukuman Saat Melatih Kelemahan:** Bayangkan idol dengan `Vocal 90, Dance 84, Stage 84, Visual 84, Rap 54`. Karena Rap-nya jeblok (`54`), `threshold`-nya rendah (`72`) sehingga ia punya **4 pilar aktif (*Protagonist*)**. Begitu ia berlatih keras menaikkan Rap dari `54` ke `80`, `threshold` naik menjadi `(90 + 80) / 2 = 85` — akibatnya keahlian Dance, Stage, dan Visual bernilai `84` miliknya **mendadak terhapus semua**, dan ia turun kasta menjadi spesialis 1 sumbu!
 
-Bagi pemain game manajemen, fenomena *"pemain serba tanggung 80 mengalahkan spesialis elit 91"* merusak imersi scouting.
+### 3. Role Manual: Tidak Cocok dengan Era Gen 4/5 & Tumpang Tindih dengan Kasta Skor
+Saat ini admin wajib memilih minimal satu role manual (`Main/Lead/Sub Vocalist`, dst.) saat menambah idol, padahal:
+- Grup K-Pop Gen 4 dan Gen 5 (*NewJeans, LE SSERAFIM, RIIZE, ILLIT, Hearts2Hearts, KISS OF LIFE*, dll.) banyak yang debut **tanpa posisi resmi** selain *Leader*. Memaksa pengisian `Main/Lead/Sub` membuat data jadi tebak-tebakan subjektif.
+- Dalam game manajemen, **Vocal / Rap / Dance / Center / Visual** adalah *fungsi lapangan*, sedangkan **Main / Lead / Sub** bukanlah jenis bakat yang berbeda, melainkan **kasta kedalaman skuad (*Depth Chart*)** dari seberapa tinggi kemampuan idol di fungsi tersebut.
 
-### 2. 20 Sub-Atribut Kehilangan Giginya Sebelum Masuk Penilaian Peran
-Kita punya 20 sub-atribut yang sangat kaya dan sudah dikalibrasi berbasis riset (bukan angka kembar rata). Namun selama ini ke-20 sub-atribut tersebut langsung "digepengkan" menjadi 5 angka rata-rata pilar di tahap pertama, sehingga mesin OVR buta terhadap profil nyata di lapangan:
-- Di **Vocal**, mesin tidak bisa membedakan *Power Vocalist* (`Technique` + `Range` tinggi) dengan *Vocal Stylist / Intro Fairy* (`Tone color` 94 + `Expression` 88 tapi `Range` 73). Akibatnya, vokalis berkarakter warna suara unik yang sangat dicari A&R K-Pop selalu tertekan nilainya oleh `Range`.
-- Di **Dance**, `Power` (eksplosif/hip-hop) dan `Flexibility` (luwes/kontemporer) sering kali merupakan dua kutub gaya tari yang berbeda. Merata-ratakan keduanya secara lurus membuat spesialis salah satu gaya ketarik turun seolah-olah ia penari yang kurang mahir.
-- Fungsi seperti **Center / Fancam Magnet** di panggung nyata sebenarnya adalah irisan lintas sub-atribut (`Camera presence` + `Charisma` + `Expression` + `Musicality`), bukan sekadar rata-rata gelondongan pilar Stage + Visual.
-
-### 3. "Main / Lead / Sub" Bukanlah Jenis Bakat, Melainkan Kasta Kedalaman Skuad
-Memasukkan `Sub Vocalist`, `Sub Rapper`, dan `Sub Dancer` sebagai rumus peran tersendiri menciptakan distorsi: tidak ada trainee yang bakat alaminya adalah "menjadi Sub Vocalist". Dalam game manajemen olahraga maupun produksi lineup agensi, fungsi panggungnya adalah **Vokal / Rap / Tari**, sedangkan label **Ace / Main / Lead / Sub** adalah **kasta hasil penilaian** dari seberapa tinggi skor si idol pada fungsi tersebut.
+### 4. Skor Grup: Rata-Rata Pukul Rata Merusak Nilai Grup K-Pop Nyata
+Saat ini [src/engine/groups.ts](file:///home/eds/Code/k-profile/src/engine/groups.ts) menghitung skor 5 pilar grup dengan merata-ratakan seluruh member. Akibatnya, grup yang punya satu **Main Rapper kelas dewa (Rap 95)** dan empat vokalis/visual (Rap 60) akan memiliki **skor Rap Grup ~67** — seolah-olah grup itu buruk dalam rap! Padahal dalam lagu K-Pop nyata, member yang tidak nge-rap cukup diberi 0 baris rap, tetapi member yang tarinya berantakan **tidak bisa disembunyikan** dari formasi koreografi (*kalgunmu*).
 
 ---
 
-## Goals & Non-Goals
+## Arsitektur Baru: Satu Mesin Scouting untuk Seluruh K-Profile
 
-### Apa yang Kita Kejar (Goals)
-1. **Rasa Game Manajemen & A&R Scouting yang Otentik:** Satu angka OVR langsung menjawab pertanyaan produser: *"Seberapa tinggi nilai jual dan kesiapan panggung idol ini kalau aku rekrut ke lineup debut?"*
-2. **20 Sub-Atribut Menjadi Mesin Utama:** Perhitungan fungsi panggung membaca langsung resep sub-atribut lintas kategori sehingga sinergi mikro (misal `Tone color` + `Expression`, atau `Charisma` + `Camera presence`) benar-benar terasa dampaknya.
-3. **Adil bagi Spesialis, Ketat di Puncak (*Holo 90+*):** Spesialis murni kelas atas dihargai layak di kasta *Star / Prism (85–89)* tanpa dihukum oleh jalur keahlian lain yang rendah, namun kasta *Superstar / Holo (90+)* tetap terkunci hanya bagi idol yang punya senjata utama tajam, kesiapan panggung/kamera kuat, dan fleksibilitas lebih dari satu lini.
-4. **100% Monoton & Bebas Efek Jurang (*Zero Cliff*):** Menaikkan sub-atribut apa pun, sekecil apa pun, tidak pernah menurunkan OVR dan tidak pernah memicu lompatan angka mendadak akibat garis potong biner.
-5. **Nol Migrasi Data Idol:** Seluruh katalog idol yang sudah ada di Supabase langsung berjalan di atas mesin baru tanpa perlu input ulang satu pun angka atribut.
-
-### Batasan (Non-Goals)
-- **Tidak mengubah daftar 5 kategori dan 20 sub-atribut** yang sudah tersimpan di tabel `idol_attrs`.
-- **Tidak mengunci OVR pada jabatan resmi agensi (`idol.roles`)** — jabatan resmi tetap disimpan sebagai fakta profil grup, bukan pengunci perhitungan bakat alami.
-- **Tidak membongkar katalog 31 *MBTI-Style Archetype Traits*** yang sudah menjadi identitas kepribadian panggung di halaman detail idol.
-
----
-
-## Desain yang Diusulkan: 4 Lapis Mesin Scouting A&R
-
-Ketika seorang A&R Scout menilai seorang idol, ia tidak menjumlahkan lima pelajaran sekolah secara pukul rata. Ia membedakan antara **Jalur Keahlian Lagu (*Craft*: Vocal, Rap, Dance)** — di mana punya satu senjata tajam saja sudah cukup untuk punya peran jelas — dengan **Faktor Pengali Panggung (*Idol Factor*: Stage Presence, Visual & Ketahanan Live)** yang selalu diuji kamera di setiap detik penampilan.
+Seluruh angka, peran alami, gelar arketipe, dan kekuatan grup dibangun dari satu alur tunggal tanpa mengubah daftar 20 sub-atribut yang sudah tersimpan di database:
 
 ```mermaid
 flowchart TD
-    Subs["20 Sub-Atribut Idol (50–99)"]
+    Subs["20 Sub-Atribut Idol (Skala 50–99)"]
 
-    subgraph L1["Lapis 1: Pembacaan 5 Pilar (Untuk Grafik Pentagon & 31 Archetype)"]
-        Cats["5 Skor Pilar (Vocal, Rap, Dance, Stage, Visual)<br/>80% Fondasi Berbobot + 20% Ciri Khas Tertinggi"]
+    subgraph P1["1. Mesin 10 Signature Profiles (2 Gaya Kontras × 5 Domain)"]
+        Voc["Domain Vocal<br/>Vocal Powerhouse vs Sonic Siren"]
+        Rap["Domain Rap<br/>Flow Architect vs Stage Igniter"]
+        Dnc["Domain Dance<br/>Choreo Dynamo vs Groove Stylist"]
+        Stg["Domain Stage<br/>Fancam Centerpiece vs Crowd Commander"]
+        Vis["Domain Visual<br/>Visual Muse vs Concept Chameleon"]
     end
 
-    subgraph L2["Lapis 2: 8 Profil Fungsi Panggung (5 Rumpun Scouting)"]
-        V["Rumpun Vocal<br/>max(Vocal Powerhouse, Vocal Stylist)"]
-        R["Rumpun Rap<br/>max(Rap Technician, Hype Rapper)"]
-        D["Rumpun Dance<br/>max(Choreo Powerhouse, Groove & Line Dancer)"]
-        C["Rumpun Center<br/>Center / Fancam Magnet"]
-        Vis["Rumpun Visual<br/>Visual / Concept Muse"]
+    subgraph P2["2. Tiga Output Individu yang Selaras 100%"]
+        OVR["A&R OVR Rating<br/>55% Primary Weapon + 45% Stage Readiness<br/>+ Lineup Flex Bonus (>=78) ± Market Buzz"]
+        Roles["Natural Scouted Roles & Squad Tier<br/>Main (85+) · Lead (78–84) · Sub (74–77)<br/>Disandingkan dengan Official Agency Billing"]
+        Arch["Earned Build Archetype (Standar Absolut >=82)<br/>0 Aktif: Emerging [Style]<br/>1 Aktif: 10 Signature Specialist Titles<br/>2–4 Aktif: 25 Multi-Domain Personas<br/>5 Aktif: Hexagonal Ace"]
     end
 
-    subgraph L3["Lapis 3: Nilai Rekrut A&R (Pure Scout Grade)"]
-        Peak["Primary Weapon (55%)<br/>Fungsi Panggung #1 Terbaik"]
-        Ready["Stage Readiness (45%)<br/>40% Best Craft + 40% Star Aura + 20% Live Floor"]
-        Flex["Lineup Flex Bonus (Aditif, +0 s/d ~4.4)<br/>Rumpun Tambahan yang Tembus Batas Core (>= 78)"]
+    subgraph P3["3. Mesin Grup: Division-of-Labor Lineup Synergy"]
+        Grp["Skor Grup Realistis & Lineup Coverage Board<br/>Rap: Top Spearhead · Vocal: Vocal Line + Ensemble<br/>Dance: Spearhead + Kalgunmu Sync Floor"]
     end
 
-    subgraph L4["Lapis 4: Konteks Industri (Opsional)"]
-        Drift["Market / Fandom Buzz (±driftMax)<br/>0 = Pure A&R Scout Mode"]
-    end
-
-    Subs --> Cats
-    Subs --> V & R & D & C & Vis
-    V & R & D & C & Vis --> Peak
-    V & R & D & C & Vis --> Ready
-    V & R & D & C & Vis --> Flex
-    Subs --> Ready
-    Peak & Ready & Flex --> Drift
-    Drift --> Final["Final OVR & Tier Kartu (Rookie / Core / Prism / Holo)"]
+    Subs --> Voc & Rap & Dnc & Stg & Vis
+    Voc & Rap & Dnc & Stg & Vis --> OVR
+    Voc & Rap & Dnc & Stg & Vis --> Roles
+    Voc & Rap & Dnc & Stg & Vis --> Arch
+    OVR & Roles --> Grp
 ```
 
 ---
 
-### Lapis 1 — Pembacaan 5 Pilar: *Foundation + Signature Peak*
+## Pilar 1 — 10 *Signature Scouting Profiles* (Menghidupkan 20 Sub-Atribut)
 
-Sebelum masuk ke OVR, kelima skor pilar (`Vocal`, `Rap`, `Dance`, `Stage Presence`, `Visual`) tetap ditampilkan di grafik Pentagon, tabel scouting, dan dipakai oleh penentu 31 gelar *Archetype Trait*.
+Setiap domain di K-Pop nyata selalu memiliki minimal **dua mazhab keahlian yang sama-sama berharga**. Dengan mendefinisikan **2 profil gaya kontras per domain (total 10 profil)** langsung dari 20 sub-atribut, setiap satu dari ke-20 sub-atribut kini punya peran penentu:
 
-Agar skor tiap pilar mencerminkan ciri khas idol (bukan menekan idol yang punya satu gaya menonjol di antara dua kutub seperti `Power` vs `Flexibility` atau `Tone color` vs `Range`), skor pilar dihitung dari:
-- **80% Fondasi Berbobot (`subWeights`)**: rata-rata berbobot ke-4 sub-atribut seperti sekarang.
-- **20% Dorongan Ciri Khas (`Signature Peak`)**: nilai tertinggi dari 4 sub-atribut di pilar tersebut.
-
-**Efek produknya:**
-- Idol dengan lembar angka datar `80 / 80 / 80 / 80` tetap menghasilkan skor pilar tepat **`80.0`** (tidak ada inflasi gratis untuk profil datar).
-- Idol dengan karakter tajam (misal penari *powerhouse* `Precision 88, Musicality 88, Power 94, Flexibility 74`) tidak lagi terkesan turun kelas hanya karena bukan penari balet/kontemporer.
-
----
-
-### Lapis 2 — 8 Profil Fungsi Panggung (*On-Stage Scouting Profiles*)
-
-Menggantikan matriks *Main/Lead/Sub* lama, mesin langsung memetakan 20 sub-atribut ke **8 fungsi panggung nyata** yang dicari produser K-Pop saat menyusun formasi grup, terbagi ke dalam **5 Rumpun (*Domain Families*)**:
-
-| Rumpun | Profil Fungsi Panggung | Peran Nyata di Grup K-Pop | Resep Sub-Atribut (Total 100%) |
+| Domain | Signature Profile | Gambaran Idol Nyata di Panggung | Resep Sub-Atribut (Total 100%) |
 | :--- | :--- | :--- | :--- |
-| **Vocal** | **Vocal Powerhouse** | Penopang *high-note*, klimaks chorus, & vokal utama | `Technique` 35% · `Range` 30% · `Live stability` 25% · `Energy` 10% |
-| **Vocal** | **Vocal Stylist** | *Intro/killing-part fairy*, warna suara khas & penghayatan lagu | `Tone color` 40% · `Live stability` 20% · `Technique` 20% · `Expression` 20% |
-| **Rap** | **Rap Technician** | Arsitek *verse* cepat, rima padat, & artikulasi tajam | `Flow` 35% · `Speed` 25% · `Diction` 25% · `Delivery` 15% |
-| **Rap** | **Hype Rapper** | Pemantik energi lagu, *attitude* panggung, & *punchline* | `Delivery` 35% · `Flow` 25% · `Charisma` 25% · `Diction` 15% |
-| **Dance** | **Choreo Powerhouse** | Pemimpin *dance break* eksplosif & koreografi intensitas tinggi | `Power` 35% · `Precision` 30% · `Musicality` 20% · `Energy` 15% |
-| **Dance** | **Groove & Line Dancer** | Keluwesan garis tubuh, *groove* musik, & tarian memikat kamera | `Musicality` 30% · `Flexibility` 30% · `Precision` 25% · `Silhouette` 15% |
-| **Center** | **Center / Fancam Magnet** | Titik gravitasi formasi, *ending fairy*, & penguasa panggung | `Charisma` 30% · `Camera presence` 25% · `Expression` 25% · `Musicality` 10% · `Fan engagement` 10% |
-| **Visual** | **Visual / Concept Muse** | Wajah identitas grup, pemotretan, & daya adaptasi konsep era | `Facial harmony` 35% · `Silhouette` 25% · `Camera presence` 20% · `Styling range` 20% |
+| **Vocal** | **Vocal Powerhouse** | Penopang *high-note*, klimaks chorus, & teknik vokal penuh | `vocal.technique` 35% · `vocal.range` 30% · `vocal.stability` 25% · `stage.energy` 10% |
+| **Vocal** | **Sonic Siren** | *Intro/killing-part fairy* dengan warna suara ikonik & penghayatan | `vocal.tone` 40% · `vocal.stability` 20% · `vocal.technique` 20% · `stage.expression` 20% |
+| **Rap** | **Flow Architect** | Rapper teknis berkecepatan tinggi, rima rapat, & diksi tajam | `rap.flow` 35% · `rap.speed` 25% · `rap.diction` 25% · `rap.delivery` 15% |
+| **Rap** | **Stage Igniter** | Rapper berkarisma dengan *delivery* menggigit & pemantik *hype* | `rap.delivery` 35% · `rap.flow` 25% · `stage.charisma` 25% · `rap.diction` 15% |
+| **Dance** | **Choreo Dynamo** | Penari eksplosif penguasa *dance break* & koreografi mengentak | `dance.power` 35% · `dance.precision` 30% · `dance.musicality` 20% · `stage.energy` 15% |
+| **Dance** | **Groove Stylist** | Penari luwes dengan *groove* musik, kontrol tubuh, & garis indah | `dance.musicality` 30% · `dance.flexibility` 30% · `dance.precision` 25% · `visual.silhouette` 15% |
+| **Stage** | **Fancam Centerpiece** | Titik fokus formasi, magnet kamera, & penguasa ekspresi wajah | `stage.charisma` 30% · `visual.camera` 25% · `stage.expression` 25% · `dance.musicality` 10% · `visual.harmony` 10% |
+| **Stage** | **Crowd Commander** | Jenderal konser & festival yang menghidupkan energi penonton live | `stage.engagement` 35% · `stage.energy` 30% · `stage.charisma` 20% · `vocal.stability` 15% |
+| **Visual** | **Visual Muse** | Visual klasik dengan harmoni wajah, proporsi tubuh, & aura bintang | `visual.harmony` 40% · `visual.silhouette` 30% · `visual.camera` 20% · `stage.charisma` 10% |
+| **Visual** | **Concept Chameleon** | Bunglon konsep & editorial yang melahap segala gaya *styling* era | `visual.styling` 35% · `visual.camera` 25% · `stage.expression` 20% · `visual.silhouette` 20% |
 
-Di setiap rumpun yang punya dua gaya (*Vocal*, *Rap*, *Dance*), sistem mengambil **gaya terkuat** milik idol tersebut sebagai nilai rumpunnya — sehingga seorang *Vocal Stylist* dan *Vocal Powerhouse* dinilai adil sesuai jalurnya masing-masing tanpa terhitung ganda.
-
-**Kasta Kedalaman Skuad Otomatis (*Depth Chart Grade*):**
-Skor pada fungsi panggung langsung diterjemahkan ke bahasa manajemen skuad yang selaras dengan batas tier kartu K-Profile:
-- **90+**: *Franchise Ace* (Level ikon generasi di fungsi tersebut)
-- **85–89**: *Main Option* (Andalan utama grup)
-- **78–84**: *Lead / Starter* (Layak memegang bagian penting secara reguler)
-- **< 78**: *Sub / Rotation* (Pelengkap formasi / masih berkembang)
+- **Skor Domain (`F_vocal`, `F_rap`, `F_dance`, `F_stage`, `F_visual`):** Diambil dari **gaya tertinggi** di antara 2 profil pada domain tersebut, sekaligus mencatat gaya mana yang menjadi *signature* si idol.
+- **Skor 5 Pilar Tampilan (untuk Grafik Pentagon & Tabel):** Menggunakan formula **`80% Rata-Rata Berbobot + 20% Sub-Atribut Tertinggi`** pada masing-masing kategori agar grafik radar tetap murni mencerminkan kategori tersebut tanpa menekan spesialis satu gaya.
 
 ---
 
-### Lapis 3 — Komposisi Nilai Rekrut A&R (*Pure Scout Grade*)
+## Pilar 2 — Rumus OVR A&R: *Peak Weapon + Stage Readiness + Lineup Flex*
 
-Inilah jantung rasa game manajemennya. Seorang scout menilai seorang idol lewat tiga pertanyaan berurutan:
+Untuk menjawab *"Seberapa tinggi nilai rekrut idol ini untuk lineup?"*, angka OVR dibangun dari tiga lapis bakat ditambah satu lapis konteks pasar:
 
-#### 1. *Primary Weapon* (Bobot 55% dari Base) — *"Apa alasan nomor satu aku merekrut dia?"*
-Diambil dari **skor tertinggi di antara 5 rumpun fungsi panggung**. Komponen ini menentukan lantai kelas (*class floor*) si idol: selama ia punya satu fungsi panggung yang benar-benar elit, nilainya punya pijakan kuat.
+### 1. *Primary Weapon* (55% dari Base) — Senjata Nomor Satu
+Skor tertinggi di antara ke-5 domain (`max(F_vocal, F_rap, F_dance, F_stage, F_visual)`). Ini menjamin spesialis murni berkelas tinggi punya lantai nilai yang kuat tanpa dipedulikan apakah ia bisa nge-rap atau tidak.
 
-#### 2. *Stage Readiness* (Bobot 45% dari Base) — *"Seberapa utuh dia saat tampil 3,5 menit di panggung & kamera?"*
-Seorang idol K-Pop tidak bisa hanya modal wajah tampan/cantik tapi kosong saat menyanyi dan menari, dan sebaliknya tidak bisa hanya modal suara studio tapi mati gaya di depan kamera maupun lepas dari formasi tari grup. Karena itu *Stage Readiness* menguji keseimbangan tiga syarat dasar tampil sebagai idol:
-- **40% *Best Musical/Performance Craft*** (`max(Vocal, Rap, Dance)`): setidaknya ada **satu** kontribusi nyata pada eksekusi lagu atau koreografi. (Ini mencegah *Rookie Visual* bernilai 92 yang vokal dan tarinya masih 66 langsung melompat ke kasta *Superstar*).
-- **40% *Star & Camera Aura*** (`55% Center Magnet + 45% Visual Muse`): magnet panggung dan kamera sebagai figur publik. (Ini menahan spesialis teknis murni yang kaku di panggung agar berhenti di kasta *Star/Prism*, belum menembus *Holo*).
-- **20% *Live Performance Floor*** (`50% Live stability + 50% Dance precision`): ketahanan dasar bernyanyi live dan kerapian baris formasi grup.
+### 2. *Stage Readiness* (45% dari Base) — Kesiapan Tampil Utuh 3,5 Menit
+Menguji apakah sang idol siap tampil utuh sebagai *performer* K-Pop lewat tiga pilar wajib panggung:
+- **40% *Best Musical/Performance Craft*** (`max(F_vocal, F_rap, F_dance)`): harus punya minimal **satu** kontribusi nyata pada lagu atau tarian (menahan *Rookie Visual* bernilai 92 yang vokal dan tarinya masih 66 agar tidak langsung melompat ke kasta *Superstar*).
+- **40% *Star & Camera Aura*** (`55% F_stage + 45% F_visual`): daya pikat panggung dan kamera (menahan spesialis teknis yang kaku di depan kamera di kasta *Prism*, belum menembus *Holo*).
+- **20% *Live Performance Floor*** (`50% vocal.stability + 50% dance.precision`): ketahanan dasar bernyanyi live dan menjaga kerapian formasi grup.
 
-#### 3. *Lineup Flex Bonus* (Murni Aditif di Atas Base) — *"Berapa banyak lubang lineup lain yang bisa dia tambal?"*
-Di game manajemen, pemain yang bisa mengisi 2–3 peran sekaligus di level *Starter* selalu lebih mahal nilainya bagi pelatih/produser.
-- Sistem melihat **4 rumpun sisanya** di luar senjata utama si idol.
-- Hanya rumpun tambahan yang menembus **Ambang Layak Lineup (`>= 78`, batas tier *Core*)** yang memberi bonus poin OVR secara bertahap (dengan bobot menurun halus: rumpun ke-2 `×0.10`, ke-3 `×0.08`, ke-4 `×0.05`, ke-5 `×0.03`).
-- Rumpun di bawah `78` (misalnya Rap `54` milik seorang Main Vocalist) memberi bonus **`0` — sama sekali bukan pengurang**.
+### 3. *Lineup Flex Bonus* (Murni Aditif di Atas Ambang `>= 78`)
+Melihat 4 domain lainnya di luar senjata utama. Setiap domain tambahan yang menembus **batas layak lineup (`>= 78`, setara tier *Core*)** memberi bonus poin bertahap (domain ke-2 `×0.10`, ke-3 `×0.08`, ke-4 `×0.05`, ke-5 `×0.03`).
+- Domain di bawah `78` memberi bonus **`0` (nol penalti!)**.
+- Inilah kunci yang memungkinkan seorang *multi-threat* atau *Hexagonal Ace* sejati menembus angka **`91–95 (Holo)`**, di atas spesialis satu dimensi (`86–88 Prism`).
 
----
-
-### Lapis 4 — Pemisahan Jujur *Pure Scout Grade* vs *Market Buzz* (*Popularity Drift*)
-
-Mekanisme *Popularity Drift* (`±driftMax` di sekitar titik netral/median katalog, atau `0` saat dimatikan) tetap dipertahankan sebagai lapisan paling luar, tetapi kini punya peran naratif yang jauh lebih imersif:
-- **`driftMax = 0` (Pure A&R Scout Mode):** Mengukur murni kualitas panggung dan bakat idol, cocok untuk berburu *underrated hidden gem* dari agensi kecil.
-- **`driftMax > 0` (Industry Standing Mode):** Memasukkan momentum popularitas/fandom dunia nyata ke dalam rating akhir.
-- **Sinyal Scouting Baru di Profil Idol:** Selisih antara *Pure Scout Grade* dan tingkat *Popularity* bisa langsung terbaca sebagai cerita scouting — misalnya idol dengan kualitas panggung `87` tetapi popularitas `52` otomatis terlihat sebagai ***Hidden Gem / Underrated Ace***.
+### 4. *Market Buzz* (*Popularity Drift*) & Sinyal Scouting Otomatis
+Drift popularitas (`±driftMax`, dengan `0 = Pure A&R Scout Mode`) tetap berada di lapisan terluar. Dengan memisahkan **Pure Scout Grade** (murni bakat) dari **Popularity**, antarmuka K-Profile kini bisa memunculkan *badge* laporan scouting organik:
+- **Hidden Gem:** *Pure Scout Grade* `>= 85`, tetapi *Popularity* `< 60` (permata tersembunyi dari grup/agensi kecil).
+- **Live Ironclad:** `vocal.stability >= 88` dan `dance.precision >= 86` (monster performa konser/encore).
 
 ---
 
-## Simulasi Uji Realisme: Mesin Lama vs Proposal RFC-001
+## Pilar 3 — Rombak *Roles* & *Archetypes*: Jujur, Bebas Bug, dan Kontekstual
 
-Tabel di bawah membandingkan hasil perhitungan murni (*Pure Craft*, sebelum *Popularity Drift*) pada 6 arketipe idol yang sering ditemui di industri K-Pop nyata:
+### A. Pemisahan *Official Agency Billing* vs *Natural Scouted Roles*
+Di dunia nyata, jabatan dari agensi dan kemampuan riil di panggung sering kali berbeda — dan di grup Gen 4/5 jabatan resmi bahkan sering tidak ada. Karena itu kita memisahkan keduanya secara bersih:
 
-| Profil Idol (Gambaran Nyata) | Ringkasan Angka Atribut | OVR Lama | OVR Baru (RFC-001) | Tier Kartu Baru | Kenapa Rasanya Lebih Masuk Akal? |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **1. "Serba Tanggung Tanpa Killing Part"** | Semua 20 sub-atribut rata **80** | **82** | **81** | **Core** | Tidak lagi mengalahkan spesialis elit; ia anggota grup yang solid tapi tanpa senjata puncak. |
-| **2. "Main Vocalist Murni Elit"** *(tipe vokalis utama klasik, nol rap)* | Vocal Powerhouse **91** (`Tech 94, Stab 92`), Stage **78**, Visual **74**, Dance **70**, Rap **54** | **81** | **87** | **Prism** | Tidak lagi dihukum karena Rap 54! Dihargai sebagai bintang penopang lagu (`87`), tapi tertahan di bawah `90` karena paket visual/tarinya standar. |
-| **3. "Vocal Stylist / Intro Fairy"** *(warna suara ikonik + ekspresif, range sedang)* | `Tone 94, Expr 88, Stab 86, Range 73`, Stage **84**, Visual **83**, Dance **79**, Rap **58** | **82** | **88** | **Prism** | Mesin mengenali nilai jual vokal warna khas + aura panggungnya tanpa memaksanya punya *range* 3 oktaf. |
-| **4. "Rookie Visual Murni (Panggung Mentah)"** *(wajah 92, vokal & tari masih kaku)* | Visual **92**, Stage **75**, Dance **68**, Vocal **66**, Rap **54** | **80** | **85** | **Prism (batas bawah)** | Visual 92 memberinya daya tarik debut tinggi, tapi *Best Craft* (`71.6`) dan *Live Floor* (`67`) menahannya agar tidak melampaui vokalis/dancer matang sebelum berlatih. |
-| **5. "Superstar Visual Center"** *(magnet kamera & visual elit + tari & vokal matang)* | Visual **93**, Center **92** (`Camera 94, Charisma 93`), Dance **85**, Vocal **80**, Rap **66** | **86** | **93** | **Holo** | Tembus kasta *Superstar/Holo* seperti realita industri karena ia menggabungkan magnet kamera puncak dengan eksekusi panggung yang matang di banyak lini. |
-| **6. "Generational Hexagonal Ace"** *(kuat di vokal, tari, panggung, visual, & rap sekaligus)* | Vocal **91**, Dance **90**, Stage **90**, Visual **87**, Rap **83** | **89** | **93–94** | **Holo** | *All-rounder* generasi yang hampir tanpa celah akhirnya menembus kasta `93+ Holo` berkat sinergi *Core Base* tinggi + *Lineup Flex Bonus* penuh di 4 rumpun tambahan. |
+1. **Official Billing (`idol.roles` — Opsional & Faktual):**
+   - Tidak lagi wajib diisi dengan tebak-tebakan saat menambah idol grup Gen 5 tanpa posisi resmi (cukup kosongkan atau tandai **`Leader`** jika ia kapten grup).
+   - Untuk grup yang memang punya posisi resmi dari agensi, data yang sudah ada di database tetap dipertahankan 100%.
+2. **Natural Scouted Roles (Otomatis dari 5 Skor Domain):**
+   - Mesin membaca keahlian alami idol dan langsung menyematkan kasta kedalaman skuad yang konsisten:
+     - **`85+`** → **Main** (*Main Vocal*, *Main Rapper*, *Main Dancer*, *Main Center*, *Main Visual*)
+     - **`78–84`** → **Lead** (*Lead Vocal*, *Lead Rapper*, *Lead Dancer*, *Center Line*, *Visual Line*)
+     - **`74–77`** → **Sub** (*Sub Vocal*, *Sub Rapper*, *Sub Dancer* — pelapis rotasi; Center/Visual di bawah 78 tidak perlu ditampilkan agar kartu tetap bersih)
+   - Jika suatu grup tidak punya posisi resmi agensi, `PhotoCard` dan `ScoutingTable` otomatis menampilkan **Top Natural Roles** idol tersebut.
+   - Jika idol punya posisi resmi agensi tetapi skor domain alaminya mencapai level **Main (`>= 85`)** di bidang yang diabaikan agensi, laporan scouting memunculkan sinyal **Underutilized Talent** (misal: *"Billed as Sub Vocalist · Scouted as Main Visual (89) & Lead Dancer (84)"*).
 
----
+### B. Sistem *Earned Build Archetype* (Mengganti `(max + min) / 2`)
+Menggantikan ambang relatif `(max + min) / 2` yang bermasalah, keaktifan domain untuk gelar **Archetype** kini memakai **Standar Kelayakan Absolut `F_domain >= 82`** (level *Solid Starter / Lead* ke atas):
 
-## Dampak ke Pengalaman Produk (UI & Gameplay Feel)
-
-Perombakan ini menjaga struktur halaman K-Profile tetap bersih sekaligus mengubah bahasa antarmukanya dari *"bahasa rumus statistik"* menjadi *"bahasa laporan pencari bakat"*:
-
-1. **Popover *Scouting Report* di Halaman Detail Idol (`#/idol/:id`):**
-   - Saat pengguna mengeklik lencana OVR, mereka tidak lagi disuguhi istilah matematis abstrak seperti *Log-Sum-Exp Role Synergy* atau *5-pillar cumulative 25%*.
-   - Sebagai gantinya, popover menampilkan ringkasan laporan A&R yang langsung bercerita:
-     - **Primary On-Stage Fit:** misal `Vocal Stylist — 88 (Main Option)`
-     - **5 Rumpun Fungsi Panggung:** daftar gaya terbaik idol di tiap rumpun beserta penanda rumpun mana saja yang lolos batas *Lineup Ready (`>= 78`)*.
-     - **Stage Readiness:** rincian singkat *Best Craft*, *Star Aura*, dan *Live Floor*.
-     - **Lineup Flex Bonus & Market Buzz:** berapa poin tambah dari fleksibilitas multi-peran dan drift popularitas.
-2. **Panel *Archetype Trait* & Grafik Pentagon Tetap Utuh:**
-   - Panel 31 gelar *MBTI-Style Archetype Traits* di sebelah grafik Pentagon tetap bekerja persis seperti sekarang menggunakan 5 skor pilar dari Lapis 1.
-3. **Halaman Pengaturan Mesin (`#/settings`) yang Lebih Bermakna:**
-   - Kontrol pengaturan tidak lagi membingungkan admin dengan matriks 12 baris *Main/Lead/Sub* yang tumpang tindih, melainkan berfokus pada tuas direktur A&R yang jelas maknanya: bobot sub-atribut per pilar, penekanan *Signature Peak*, keseimbangan *Primary Weapon vs Stage Readiness*, ambang *Lineup Flex*, serta *Popularity Drift*.
-4. **Kompatibilitas Penuh dengan Halaman Grup (`#/group/:id`) & Compare (`#/compare`):**
-   - Skor grup dan perbandingan *head-to-head* otomatis menikmati distribusi OVR baru tanpa perubahan struktur data, sekaligus membuka jalan di masa depan jika kita ingin menambahkan fitur **"Analisis Kelengkapan Formasi Grup"** (misalnya mendeteksi apakah sebuah grup sudah punya *Vocal Carry*, *Choreo Spearhead*, dan *Center Magnet*).
+- **0 Domain `>= 82` (Kasta Trainee / Developing / Utility):**
+  Tidak lagi diberi gelar palsu *All-Rounder*! Idol menyandang gelar **`Emerging [Gaya Tertingginya]`** (misal *Emerging Sonic Siren* atau *Emerging Groove Stylist*) — terasa jujur layaknya *prospect report* di game manajemen.
+- **1 Domain `>= 82` (Spesialis Murni — 10 Gelar Gaya Tajam):**
+  Langsung menggunakan nama **10 Signature Profiles** di Pilar 1! Jadi vokalis teknik penuh bergelar **`Vocal Powerhouse`** sedangkan vokalis warna suara khas bergelar **`Sonic Siren`**; penari eksplosif bergelar **`Choreo Dynamo`** sedangkan penari luwes bergelar **`Groove Stylist`** (naik dari 5 gelar generik lama menjadi 10 identitas spesifik).
+- **2 s/d 4 Domain `>= 82` (Multi-Domain Performer — 25 Gelar Persona):**
+  Memetakan kombinasi domain aktif ke **25 gelar persona panggung terkurasi** yang sudah kita miliki (10 Dual Focus seperti *Stage Engine*, *Visual Siren*, *Rhythm Striker*; 10 Triple Threat seperti *Showstopper*, *Headliner*, *Powerhouse*; 5 Quad Focus seperti *Protagonist*, *Stage Vanguard*, *Trailblazer*), dilengkapi sub-judul gaya utamanya (contoh: **`Protagonist`** · *Fancam Centerpiece × Sonic Siren*).
+- **5 Domain `>= 82` (Puncak K-Pop Sejati — 1 Gelar Ikonik):**
+  **`Hexagonal Ace`** (*육각형 아이돌* — istilah asli A&R dan kultur scouting K-Pop untuk idol sempurna tanpa sisi lemah di kelima sumbu). Gelar ini kini benar-benar langka dan harus diperjuangkan, mustahil didapat oleh rookie rata 70, dan **melatih atribut lemah tidak akan pernah lagi menghapus keahlian lain**.
 
 ---
 
-## Alternatif yang Dipertimbangkan
+## Pilar 4 — *Group Lineup Synergy*: Pembagian Tugas Layaknya Lagu K-Pop
 
-1. **5-Pillar Power Mean (misal `p = 12`):**
-   - *Kenapa dilewati:* Rumus *Power Mean* dengan pangkat tinggi memang mengangkat nilai pilar terkuat, tetapi ia **buta terhadap perbedaan kodrat pilar**. Seorang *Rookie Visual 93* yang sama sekali tidak bisa menyanyi atau menari (`60`) akan langsung mendapat OVR ~89–90 setara vokalis/dancer kelas dunia, dan seluruh kekayaan 20 sub-atribut tetap hilang karena dirata-rata lebih dulu.
-2. **Mempertahankan Matriks 11 Role (*Main/Lead/Sub*) + Mengurangi Bobot `cumulativeWeight` ke `0%`:**
-   - *Kenapa dilewati:* Sekalipun rata-rata kumulatif dimatikan (`0%`), baris `mainVocal` pada matriks 5 pilar sendiri masih mencampur 45% kategori non-vokal, dan tetap gagal menangkap profil lintas sub-atribut seperti *Vocal Stylist* (`Tone color` + `Expression`) atau memisahkan *Power Dancer* dari *Groove & Line Dancer*.
-3. **Penilaian Persentil Relatif Terhadap Populasi Database (*Z-Score / Scarcity*):**
-   - *Kenapa dilewati:* Jika OVR idol A bergantung pada rata-rata seluruh database, setiap kali kita memasukkan 10 idol *rookie* baru ke katalog, OVR idol lama bisa ikut bergeser sendiri. Dalam game manajemen, atribut intrinsik seorang idol harus menghasilkan *Pure Scout Grade* yang deterministik dan stabil.
+Agar halaman detail grup (`#/group/:id`) terasa seperti meracik tim di game manajemen, perhitungan kekuatan grup di [src/engine/groups.ts](file:///home/eds/Code/k-profile/src/engine/groups.ts) tidak lagi merata-ratakan semua member secara membabi buta, melainkan mengikuti **hukum pembagian porsi panggung K-Pop**:
 
----
+| Dimensi Grup | Cara Kerja di Panggung K-Pop Nyata | Formula Sinergi Lineup Grup |
+| :--- | :--- | :--- |
+| **Group Rap** | Verse rap hanya dibawakan oleh *Rap Line* (1–2 orang); vokalis yang tidak nge-rap tidak merusak kualitas rap grup. | **75% Top-2 Rapper** (atau Top-1 untuk grup `<= 4` member) + **25% Rata-Rata Tim** |
+| **Group Vocal** | Chorus, bridge, & ad-lib ditopang *Vocal Line*, sementara member lain mengisi verse penghubung. | **60% Top-2 Vocalist** + **40% Rata-Rata Tim** |
+| **Group Dance** | *Dance break* dipimpin penari utama, **tetapi formasi grup (*kalgunmu*) akan rusak jika ada satu member yang keteteran**. | **40% Top-2 Dancer** + **40% Rata-Rata Tim** + **20% Presisi Member Terendah (*Sync Floor*)** |
+| **Group Stage & Visual** | *Center* dan *Visual* menjadi wajah pembuka/thumbnail, diperkuat aura kolektif seluruh member (bisa berbobot popularitas). | **45% Top-2 Anchor** + **55% Rata-Rata Tim** (mendukung mode *Popularity* atau *Equal*) |
 
-## Pertanyaan Terbuka untuk Kalibrasi Bersama
-
-Sebelum proposal ini dikunci menjadi `/intent` dan `/blueprint` implementasi, ada 4 keputusan rasa produk yang paling pas dikalibrasi dari sudut pandangmu sebagai Product Owner:
-
-1. **Keseimbangan Spesialis Murni vs Paket Panggung (*55% Primary Weapon / 45% Stage Readiness*):**
-   Pada simulasi di atas, *Main Vocalist Murni 91* (visual/tari standar, nol rap) jatuh di **`87` (Prism)**, *Rookie Visual 92* (vokal/tari masih mentah 66–68) jatuh di **`85`**, sedangkan *Superstar Center / Hexagonal Ace* jatuh di **`93` (Holo)**. Apakah rentang pemisahan kasta ini sudah pas dengan bayanganmu, atau kamu ingin spesialis murni bisa menembus `90 Holo` meski visual/tarinya biasa saja?
-2. **Daftar 8 Profil Fungsi Panggung:**
-   Apakah ke-8 profil (*Vocal Powerhouse*, *Vocal Stylist*, *Rap Technician*, *Hype Rapper*, *Choreo Powerhouse*, *Groove & Line Dancer*, *Center Magnet*, *Visual Muse*) sudah terasa pas dan mencakup tipe-tipe idol yang selama ini kamu temui saat mengkurasi katalog K-Profile?
-3. **Garis Batas *Lineup Flex Bonus* di Angka `78` (Batas Kartu *Core*):**
-   Apakah angka `78` terasa pas sebagai standar *"kemampuan keduanya sudah cukup matang untuk dikasih jatah part sungguhan di lagu/koreo grup"*?
-4. **Kedalaman Tuas di Halaman `#/settings`:**
-   Untuk halaman pengaturan admin nanti, apakah kamu lebih suka **ringkas** (cukup mengedit bobot dasar sub-atribut + 3–4 slider filosofi scouting utama), atau **lengkap** (resep persentase ke-8 profil fungsi panggung juga bisa diutak-atik lewat slider seperti matriks role sekarang)?
+Selain grafik Pentagon grup yang jauh lebih akurat, halaman `#/group/:id` juga dapat menampilkan panel ringkas **Lineup Coverage (Peta Kekuatan Formasi)** yang menunjuk siapa pemegang peran terbaik di 5 pos (*Vocal Carry*, *Rap Spearhead*, *Dance Leader*, *Centerpiece*, *Visual Muse*) sekaligus menandai apakah formasi grup tersebut berstatus *Balanced Lineup*, *Vocal-Heavy*, *Performance Powerhouse*, atau punya celah posisi yang kosong.
 
 ---
 
-## Appendix: Spesifikasi Matematika & Invarian Teknis
+## Simulasi Uji Realisme End-to-End (6 Profil Idol Nyata)
 
-Bagian ini merangkum formula eksak untuk memastikan tidak ada celah matematis saat tahap implementasi di [src/engine/ovr.ts](file:///home/eds/Code/k-profile/src/engine/ovr.ts).
+Tabel berikut memperlihatkan bagaimana **OVR, Kartu, Archetype, dan Natural Roles** bekerja serempak pada 6 profil idol (mode *Pure Craft*, sebelum *Popularity Drift*):
 
-### A. Formula Lapis demi Lapis
+| Profil Idol | Ringkasan Atribut | OVR Lama → **Baru** | Archetype Lama → **Baru** | Natural Scouted Roles (Otomatis) |
+| :--- | :--- | :---: | :--- | :--- |
+| **1. "Rookie / Member Serba Tanggung"** | Semua 20 sub-atribut rata **75** | `77` → **`75`** (*Rookie*) | ~~All-Rounder~~ → **Emerging Prospect** | *Sub-level across lineup (`75`)* |
+| **2. "Rata-Rata 80 Tanpa Killing Part"** | Semua 20 sub-atribut rata **80** | `82` → **`81`** (*Core*) | ~~All-Rounder~~ → **Emerging Utility** *(belum ada domain >=82)* | `Lead` di tiap pos (`80`), tanpa satu pun senjata `Main` |
+| **3. "Main Vocalist Murni Elit"** *(nol rap)* | `Tech 94, Range 92, Stab 92`, Stage **78**, Visual **74**, Dance **70**, Rap **54** | `81` → **`88`** (*Prism*) | Vocal Maestro → **Vocal Powerhouse** | `Main Vocal (91)` · `Lead Stage (80)` |
+| **4. "Intro Fairy / Vokalis Warna Khas"** | `Tone 94, Expr 88, Stab 86, Range 73`, Stage **84**, Visual **83**, Dance **79**, Rap **58** | `82` → **`88`** (*Prism*) | Headliner → **Headliner** *(Sonic Siren build)* | `Main Vocal (88)` · `Lead Center (85)` · `Lead Visual (84)` · `Sub Dancer (80)` |
+| **5. "Rookie Visual Murni (Panggung Mentah)"** | Visual **92**, Stage **75**, Dance **68**, Vocal **66**, Rap **54** | `80` → **`84`** (*Core*) | Visual Muse → **Visual Muse** | `Main Visual (90)` · `Lead Center (79)` *(tertahan di Core sampai latih vokal/tari)* |
+| **6. "Superstar Center" / "Hexagonal Ace"** | Visual **93**, Center **92**, Dance **86**, Vocal **82**, Rap **66** *(atau Rap **85** untuk Ace)* | `86/89` → **`93–94`** (*Holo*) | Protagonist / All-Rounder → **Protagonist** / **Hexagonal Ace** | `Main Visual (93)` · `Main Center (92)` · `Main Dancer (86)` · `Lead Vocal (82)` |
 
-1. **Skor Pilar (Lapis 1 — untuk Pentagon & 31 Archetype Traits):**
-   Untuk setiap kategori $c \in \{\text{vocal}, \text{rap}, \text{dance}, \text{stage}, \text{visual}\}$ dengan 4 sub-atribut $s \in S_c$ dan penekanan ciri khas $\alpha = 0.20$:
-   $$\text{Cat}(c) = (1 - \alpha) \cdot \frac{\sum_{s \in S_c} w_s \cdot x_s}{\sum_{s \in S_c} w_s} + \alpha \cdot \max_{s \in S_c}(x_s)$$
+---
 
-2. **Skor 8 Profil & 5 Rumpun Fungsi Panggung (Lapis 2):**
-   Setiap profil $p$ adalah rata-rata berbobot ternormalisasi ($\sum w_{p,k} = 1$) langsung atas sub-atribut $x_k$:
-   $$\text{Profile}(p) = \sum_{k} w_{p,k} \cdot x_k$$
-   Skor ke-5 rumpun unik:
-   - $F_{\text{vocal}} = \max(\text{Profile}(\text{vocalPowerhouse}), \text{Profile}(\text{vocalStylist}))$
-   - $F_{\text{rap}} = \max(\text{Profile}(\text{rapTechnician}), \text{Profile}(\text{hypeRapper}))$
-   - $F_{\text{dance}} = \max(\text{Profile}(\text{choreoPowerhouse}), \text{Profile}(\text{grooveLineDancer}))$
-   - $F_{\text{center}} = \text{Profile}(\text{centerMagnet})$
-   - $F_{\text{visual}} = \text{Profile}(\text{visualMuse})$
+## Strategi Transisi Data & Halaman Settings
 
-3. **Core Base & Lineup Flex Bonus (Lapis 3):**
-   - $\text{PeakWeapon} = \max(F_{\text{vocal}}, F_{\text{rap}}, F_{\text{dance}}, F_{\text{center}}, F_{\text{visual}})$
-   - $\text{BestCraft} = \max(F_{\text{vocal}}, F_{\text{rap}}, F_{\text{dance}})$
-   - $\text{StarAura} = 0.55 \cdot F_{\text{center}} + 0.45 \cdot F_{\text{visual}}$
-   - $\text{LiveFloor} = 0.50 \cdot x_{\text{vocal.stability}} + 0.50 \cdot x_{\text{dance.precision}}$
-   - $\text{StageReadiness} = 0.40 \cdot \text{BestCraft} + 0.40 \cdot \text{StarAura} + 0.20 \cdot \text{LiveFloor}$
-   - $\text{CoreBase} = 0.55 \cdot \text{PeakWeapon} + 0.45 \cdot \text{StageReadiness}$
+- **Nol Kehilangan Data Idol:** Seluruh data 20 sub-atribut (`idol_attrs`), popularitas (`idols`), dan jabatan resmi (`idol_roles`) yang sudah dikurasi di Supabase tetap utuh 100% tanpa perlu input ulang.
+- **Panel `#/settings` Ala Direktur A&R:** Halaman pengaturan disederhanakan dari tabel matriks *Main/Lead/Sub* yang membingungkan menjadi kontrol tingkat direktur scouting:
+  1. Bobot dasar 20 sub-atribut & slider *Signature Peak Emphasis* (default `20%`).
+  2. Resep 10 *Signature Scouting Profiles* (bisa dibuka jika ingin *fine-tuning*, dengan tombol *Reset to A&R Defaults*).
+  3. Slider keseimbangan *Primary Weapon vs Stage Readiness* (default `55% / 45%`), ambang *Lineup Flex* (`78`), ambang *Earned Archetype* (`82`), serta *Popularity Drift*.
 
-   Urutkan ke-5 skor rumpun dari terbesar ke terkecil menjadi $F_{(1)} \ge F_{(2)} \ge F_{(3)} \ge F_{(4)} \ge F_{(5)}$ (di mana $F_{(1)} = \text{PeakWeapon}$). Dengan ambang layak lineup $T = 78$ dan koefisien slot menurun $\beta = [0.10, 0.08, 0.05, 0.03]$:
-   $$\text{FlexBonus} = \sum_{i=2}^{5} \beta_{i-1} \cdot \max(0, F_{(i)} - T)$$
-   $$\text{ScoutGrade} = \text{CoreBase} + \text{FlexBonus} + \text{calibrationOffset}$$
+---
 
-4. **Market Buzz / Popularity Drift & Pembulatan Akhir (Lapis 4):**
-   Tetap menggunakan formula drift simetris terhadap `driftNeutral` (50–90 atau median katalog) dengan batas $\pm\text{driftMax}$, lalu dibatasi ke rentang $[40, 99]$ dan dibulatkan dengan `Math.round`.
+## Pertanyaan Kalibrasi Akhir Sebelum Lanjut ke Implementasi
 
-### B. Jaminan Invarian Matematis
-- **Titik Tetap Identitas (*Identity Fixed-Point*):** Untuk sembarang nilai seragam $X \le 78$ di ke-20 sub-atribut (dengan `calibrationOffset = 0` dan `drift = 0`), setiap profil, rumpun, `StageReadiness`, `CoreBase`, dan `ScoutGrade` bernilai tepat **$X$**.
-- **Monotonisitas Ketat & Kontinuitas (*Piecewise-Linear Continuous, Zero Cliff*):** Fungsi rata-rata berbobot positif, operator $\max(\cdot)$, statistik urutan terurut $F_{(i)}$, serta fungsi engsel $\max(0, F_{(i)} - T)$ semuanya kontinu dan monoton tak-turun di seluruh domain $[50, 99]^{20}$. Saat rumpun kedua menyalip rumpun pertama ($F_{(2)} \to F_{(1)}$), pertukaran indeks urutan terjadi pada titik seri $F_{(1)} = F_{(2)}$ sehingga kurva tetap mulus tanpa loncatan nilai.
+Karena proposal ini sudah merangkum keempat elemen (OVR, Role, Archetype, dan Sinergi Grup) menjadi satu sistem utuh, ada **4 poin rasa produk** untuk kamu konfirmasi:
 
-### C. Pemetaan Area Kode yang Akan Terdampak (Saat Masuk Tahap Build)
-- [src/engine/ovr.ts](file:///home/eds/Code/k-profile/src/engine/ovr.ts) & [src/engine/ovr.test.ts](file:///home/eds/Code/k-profile/src/engine/ovr.test.ts): Perhitungan Lapis 1–4, definisi 8 profil fungsi panggung, struktur `OvrBreakdown` baru, dan pengujian invarian monotonisitas/arketipe.
-- [src/pages/IdolDetail.tsx](file:///home/eds/Code/k-profile/src/pages/IdolDetail.tsx): Pembaruan isi popover `#ovr-breakdown-popover` ke format *A&R Scouting Report*.
-- [src/pages/Settings.tsx](file:///home/eds/Code/k-profile/src/pages/Settings.tsx), [src/store.tsx](file:///home/eds/Code/k-profile/src/store.tsx), & migrasi konfigurasi `engine_config` di Supabase: Penyesuaian parameter konfigurasi mesin (tanpa menyentuh tabel `idols`, `idol_attrs`, maupun `idol_roles`).
+1. **10 *Signature Profiles* & Gelar Puncak `Hexagonal Ace`:**
+   Apakah nama ke-10 profil spesialis (*Vocal Powerhouse, Sonic Siren, Flow Architect, Stage Igniter, Choreo Dynamo, Groove Stylist, Fancam Centerpiece, Crowd Commander, Visual Muse, Concept Chameleon*) dan istilah puncak **`Hexagonal Ace`** sudah pas dengan selera bahasamu di K-Profile?
+2. **Tampilan Role di Photocard (`PhotoCard`) & Tabel Scouting:**
+   Untuk tampilan chip role di bagian bawah Photocard, mana yang paling kamu sukai:
+   - **Opsi A (Full A&R Auto-Scouted):** Selalu tampilkan Top 2–3 *Natural Scouted Roles* dari mesin (plus tag `Leader` jika dia leader grup), sementara *Official Agency Billing* tetap tampil di tabel profil halaman detail idol.
+   - **Opsi B (Hybrid Fallback):** Tampilkan *Official Agency Billing* jika diisi admin, dan otomatis gunakan *Natural Scouted Roles* untuk grup Gen 4/5 yang posisinya dikosongkan.
+3. **Rumus Grup *Division-of-Labor* (`GroupDetail`):**
+   Apakah kamu setuju kita sekalian merombak skor 5 pilar grup di `#/group/:id` menggunakan prinsip pembagian porsi lagu di atas (Rap ditentukan Rap Line, Dance ikut menguji *Sync Floor* member terlemah) + panel *Lineup Coverage*?
+4. **Kasta Angka Simulasi (`84` untuk Rookie Visual Mentah, `88` untuk Main Vocalist Murni, `93+` untuk Superstar/Ace):**
+   Apakah distribusi kasta kartu (*Rookie `<78`*, *Core `78–84`*, *Prism `85–89`*, *Holo `90+`*) pada tabel simulasi di atas sudah terasa "klik"?
+
+---
+
+## Appendix: Spesifikasi Matematika Ringkas & Jaminan Invarian
+
+1. **Skor Pilar Tampilan ($\alpha = 0.20$):**
+   $$\text{Cat}(c) = (1 - \alpha) \cdot \text{WeightedMean}(S_c) + \alpha \cdot \max(S_c)$$
+2. **10 Signature Profiles & 5 Domain ($d \in \{\text{vocal}, \text{rap}, \text{dance}, \text{stage}, \text{visual}\}$):**
+   $$P_j(x) = \sum_{k} w_{j,k} x_k \quad (\sum_k w_{j,k} = 1), \qquad F_d = \max_{j \in \text{Domain}(d)} P_j(x)$$
+3. **Individual Scout Grade & OVR:**
+   - $\text{PeakWeapon} = \max_d F_d$, $\quad \text{BestCraft} = \max(F_{\text{vocal}}, F_{\text{rap}}, F_{\text{dance}})$
+   - $\text{StarAura} = 0.55 F_{\text{stage}} + 0.45 F_{\text{visual}}$, $\quad \text{LiveFloor} = 0.50 x_{\text{vocal.stability}} + 0.50 x_{\text{dance.precision}}$
+   - $\text{StageReadiness} = 0.40 \text{BestCraft} + 0.40 \text{StarAura} + 0.20 \text{LiveFloor}$
+   - $\text{CoreBase} = 0.55 \text{PeakWeapon} + 0.45 \text{StageReadiness}$
+   - Untuk urutan menurun $F_{(1)} \ge F_{(2)} \ge F_{(3)} \ge F_{(4)} \ge F_{(5)}$, ambang $T_{\text{flex}} = 78$, dan $\beta = [0.10, 0.08, 0.05, 0.03]$:
+     $$\text{FlexBonus} = \sum_{i=2}^{5} \beta_{i-1} \max(0, F_{(i)} - T_{\text{flex}})$$
+   - $\text{ScoutGrade} = \text{CoreBase} + \text{FlexBonus} + \text{calibrationOffset}$
+   - $\text{OVR} = \text{round}(\text{clamp}_{[40, 99]}(\text{ScoutGrade} + \text{PopularityDrift}))$
+4. **Earned Build Archetype (Ambang Absolut $T_{\text{arch}} = 82$):**
+   - Himpunan domain aktif $A = \{d \mid \text{round}(F_d) \ge T_{\text{arch}}\}$.
+   - Karena syarat keaktifan setiap domain $d$ hanya bergantung pada $F_d$ sendiri (independen dari $\min_d F_d$ maupun $\max_d F_d$), menaikkan sub-atribut mana pun **dijamin secara matematis tidak pernah menghapus domain aktif yang sudah dimiliki ($A(x') \supseteq A(x)$ untuk $x' \ge x$)**.
+5. **Group Division-of-Labor Rollup (Untuk Grup dengan $N$ Member):**
+   Dengan rata-rata Top-$K$ ($K = \min(2, N)$, atau $K = 1$ pada Rap jika $N \le 4$) dan rata-rata tim berbobot $\bar{C}_d$:
+   - $G_{\text{rap}} = 0.75 \cdot \text{TopK}(C_{\text{rap}}) + 0.25 \cdot \bar{C}_{\text{rap}}$
+   - $G_{\text{vocal}} = 0.60 \cdot \text{Top2}(C_{\text{vocal}}) + 0.40 \cdot \bar{C}_{\text{vocal}}$
+   - $G_{\text{dance}} = 0.40 \cdot \text{Top2}(C_{\text{dance}}) + 0.40 \cdot \bar{C}_{\text{dance}} + 0.20 \cdot \min_{m}(x_{m,\text{dance.precision}})$
+   - $G_{\text{stage}} = 0.45 \cdot \text{Top2}(C_{\text{stage}}) + 0.55 \cdot \bar{C}_{\text{stage}}$
+   - $G_{\text{visual}} = 0.45 \cdot \text{Top2}(C_{\text{visual}}) + 0.55 \cdot \bar{C}_{\text{visual}}$
