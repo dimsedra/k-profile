@@ -4,13 +4,12 @@ import { CATEGORIES, DOMAIN_ROLE_GATES, type CategoryKey } from "../engine/ovr";
 import { Panel } from "../components/ui";
 import { cn } from "../utils/cn";
 
-const SUB_BAR_TONES = ["bg-punch", "bg-holo", "bg-ink", "bg-ink/35"] as const;
-
 export function Settings() {
   const {
     config, setConfig, resetConfig, popularityContext,
     fieldDefs, addFieldDef, deleteFieldDef, isAdmin,
   } = useStore();
+  const [activeCat, setActiveCat] = useState<CategoryKey>("vocal");
   const [saveError, setSaveError] = useState("");
   const [newField, setNewField] = useState("");
   const [saving, setSaving] = useState(false);
@@ -235,30 +234,27 @@ export function Settings() {
     else setNewField("");
   };
 
+  const selectedCat = CATEGORIES.find((c) => c.key === activeCat) ?? CATEGORIES[0];
+  const selectedShares = sharesOf(subGroup(selectedCat.key));
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+      {/* Page header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-8">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Rating settings
-          </h1>
-          <p className="mt-1.5 text-[14px] text-mist">
-            Tune category weights, popularity impact, and group scoring across the catalog.
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">Rating settings</h1>
+          <p className="mt-1 text-[14px] text-mist">
+            Adjust category weights, popularity impact, and group scoring across the catalog.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
-          {saving && (
-            <span className="rounded-full bg-holo-soft px-3 py-1 text-[12px] font-semibold text-holo">
-              Saving…
-            </span>
-          )}
+        <div className="flex items-center gap-3">
+          {saving && <span className="text-[12px] font-medium text-mist">Saving…</span>}
           {!isAdmin ? (
             <a
               href="#/login"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-ink/90"
+              className="rounded-lg bg-ink px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-ink/90"
             >
-              Sign in as admin →
+              Sign in as admin
             </a>
           ) : (
             <button
@@ -270,7 +266,7 @@ export function Settings() {
                 setSaving(false);
                 void resetConfig().then((msg) => msg && setSaveError(msg));
               }}
-              className="rounded-xl border border-line bg-paper px-3.5 py-2 text-[13px] font-semibold text-mist transition-colors hover:border-punch/40 hover:text-punch"
+              className="rounded-lg border border-line bg-paper px-3.5 py-2 text-[13px] font-medium text-mist hover:text-punch"
             >
               Reset defaults
             </button>
@@ -279,339 +275,299 @@ export function Settings() {
       </div>
 
       {saveError && (
-        <p role="alert" className="mt-4 rounded-xl bg-punch-soft px-4 py-2.5 text-[13px] font-medium text-punch">
+        <p role="alert" className="mb-6 rounded-xl bg-punch-soft px-4 py-2.5 text-[13px] font-medium text-punch">
           {saveError}
         </p>
       )}
 
-      {/* Top 12-column control deck: OVR formula visual + Popularity & Group tuning */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-12">
-        {/* Left: Visual OVR breakdown & role thresholds */}
-        <Panel
-          className="flex flex-col justify-between lg:col-span-7"
-          title="How OVR is calculated"
-          aside={
-            <span className="rounded-full bg-sleeve px-2.5 py-0.5 text-[11px] font-semibold text-mist">
-              Zero-offset model
-            </span>
-          }
-        >
+      <div className="divide-y divide-line border-t border-line">
+        {/* Section 1: Category weights (single focused tabbed panel) */}
+        <section className="grid gap-6 py-8 lg:grid-cols-[280px_1fr] lg:gap-12">
           <div>
-            {/* Proportional stacked bar */}
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-sleeve">
-              <div className="bg-punch" style={{ width: "35%" }} title="Top skill 35%" />
-              <div className="bg-holo" style={{ width: "30%" }} title="Best core skill 30%" />
-              <div className="bg-ink" style={{ width: "20%" }} title="Stage & Visual 20%" />
-              <div className="bg-ink/35" style={{ width: "15%" }} title="Live reliability 15%" />
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                { pct: "35%", label: "Top skill", sub: "Strongest of 5", dot: "bg-punch" },
-                { pct: "30%", label: "Core skill", sub: "Vocal / Rap / Dance", dot: "bg-holo" },
-                { pct: "20%", label: "Stage & Visual", sub: "55% Stg · 45% Vis", dot: "bg-ink" },
-                { pct: "15%", label: "Live reliability", sub: "Stability & Precision", dot: "bg-ink/35" },
-              ].map((item) => (
-                <div key={item.label} className="rounded-xl border border-line bg-sleeve/40 p-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className={cn("h-2 w-2 rounded-full", item.dot)} />
-                    <span className="font-display tnum text-lg font-bold text-ink">{item.pct}</span>
-                  </div>
-                  <p className="mt-1 text-[12px] font-semibold text-ink">{item.label}</p>
-                  <p className="text-[11px] text-mist">{item.sub}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-holo/20 bg-holo-soft/45 px-3.5 py-2.5 text-[12px]">
-              <span className="font-semibold text-ink">Multi-role bonus</span>
-              <span className="text-mist">
-                Extra skills above <strong className="tnum text-ink">87</strong> add up to{" "}
-                <strong className="tnum text-holo">+2.5 pts</strong> (never penalizes low skills)
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-5 border-t border-line pt-4">
-            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-mist">
-              Role score thresholds (Main / Lead)
+            <h2 className="font-display text-[15px] font-semibold text-ink">Category weights</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-mist">
+              Each category totals 100% and blends 80% weighted average with 20% of the idol&apos;s strongest sub-attribute.
             </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {(["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).map((d) => (
-                <div
-                  key={d}
-                  className="rounded-lg border border-line bg-paper px-2.5 py-2 text-center"
-                >
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-mist">
-                    {d}
-                  </p>
-                  <p className="mt-0.5 tnum text-[13px] font-bold text-ink">
-                    <span className="text-punch">{DOMAIN_ROLE_GATES[d].main}</span>
-                    <span className="mx-1 text-line">/</span>
-                    <span className="text-holo">{DOMAIN_ROLE_GATES[d].lead}</span>
-                  </p>
-                </div>
-              ))}
-            </div>
           </div>
-        </Panel>
-
-        {/* Right: Popularity adjustment + Group Stage/Visual weighting */}
-        <Panel
-          className="flex flex-col justify-between lg:col-span-5"
-          title="Popularity & group pull"
-          aside={
-            <span className="tnum rounded-full bg-punch-soft px-2.5 py-0.5 text-[11px] font-bold text-punch">
-              {driftDraft.driftMax <= 0 ? "Pure skill" : `±${driftDraft.driftMax.toFixed(1)} pts`}
-            </span>
-          }
-        >
-          <div>
-            <div className="flex items-baseline justify-between text-[13px]">
-              <label htmlFor="drift" className="font-semibold text-ink">Popularity adjustment</label>
-              <span className="tnum text-[12px] text-mist">
-                {driftDraft.driftMax <= 0
-                  ? "Disabled"
-                  : driftDraft.driftNeutral === null
-                    ? `Median (${popularityContext.median.toFixed(1)})`
-                    : `Neutral at ${driftDraft.driftNeutral}`}
-              </span>
-            </div>
-            <input
-              id="drift"
-              type="range"
-              min={0}
-              max={4}
-              step={0.5}
-              value={driftDraft.driftMax}
-              disabled={!isAdmin}
-              onChange={(e) => updateDrift({ driftMax: Number(e.target.value) })}
-              className="mt-2 w-full disabled:opacity-40"
-            />
-            <div className="mt-1 flex justify-between text-[11px] text-mist tnum">
-              <span>0 (Off)</span>
-              <span>±1.5</span>
-              <span>±4.0</span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={!isAdmin || driftDraft.driftMax <= 0}
-                onClick={() => updateDrift({ driftNeutral: driftDraft.driftNeutral ?? 85 })}
-                className={cn(
-                  "rounded-xl border px-3 py-2 text-left text-[12px] transition-colors disabled:opacity-40",
-                  driftDraft.driftNeutral !== null
-                    ? "border-punch bg-punch-soft/45 font-semibold text-ink"
-                    : "border-line bg-paper text-mist hover:border-ink/30"
-                )}
-              >
-                <span className="block">Fixed anchor</span>
-                <span className="text-[11px] font-normal text-mist">Stable as catalog grows</span>
-              </button>
-              <button
-                type="button"
-                disabled={!isAdmin || driftDraft.driftMax <= 0}
-                onClick={() => updateDrift({ driftNeutral: null })}
-                className={cn(
-                  "rounded-xl border px-3 py-2 text-left text-[12px] transition-colors disabled:opacity-40",
-                  driftDraft.driftNeutral === null
-                    ? "border-punch bg-punch-soft/45 font-semibold text-ink"
-                    : "border-line bg-paper text-mist hover:border-ink/30"
-                )}
-              >
-                <span className="block">Catalog median</span>
-                <span className="text-[11px] font-normal text-mist">
-                  Live ({popularityContext.median.toFixed(1)} pts)
-                </span>
-              </button>
-            </div>
-
-            {driftDraft.driftNeutral !== null && (
-              <div className="mt-3 rounded-xl bg-sleeve/60 px-3 py-2.5">
-                <div className="flex items-baseline justify-between text-[12px]">
-                  <label htmlFor="driftNeutral" className="text-mist">Neutral point</label>
-                  <span className="tnum font-bold text-ink">{driftDraft.driftNeutral} pts</span>
-                </div>
-                <input
-                  id="driftNeutral"
-                  type="range"
-                  min={50}
-                  max={95}
-                  step={1}
-                  aria-label="Fixed neutral popularity"
-                  value={driftDraft.driftNeutral}
-                  disabled={!isAdmin || driftDraft.driftMax <= 0}
-                  onChange={(e) => updateDrift({ driftNeutral: Number(e.target.value) })}
-                  className="mt-1.5 w-full disabled:opacity-40"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="mt-5 border-t border-line pt-4">
-            <p className="text-[13px] font-semibold text-ink">Group Stage &amp; Visual pull</p>
-            <p className="mt-0.5 text-[12px] text-mist">
-              Vocal, Rap, and Dance always weigh members equally.
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {(
-                [
-                  { id: "popularity", label: "By popularity", desc: "Bigger spotlight pull" },
-                  { id: "equal", label: "Equal pull", desc: "Same share per member" },
-                ] as const
-              ).map((opt) => (
+          <Panel>
+            <div className="flex flex-wrap gap-1.5 border-b border-line pb-4">
+              {CATEGORIES.map((cat) => (
                 <button
-                  key={opt.id}
-                  disabled={!isAdmin}
-                  onClick={() => {
-                    if (!guard()) return;
-                    void setConfig({ ...config, groupWeightMode: opt.id }).then(
-                      (msg) => msg && setSaveError(msg)
-                    );
-                  }}
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setActiveCat(cat.key)}
                   className={cn(
-                    "rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50",
-                    config.groupWeightMode === opt.id
-                      ? "border-punch bg-punch-soft/45"
-                      : "border-line bg-paper hover:border-ink/30"
+                    "rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors",
+                    activeCat === cat.key
+                      ? "bg-ink text-white"
+                      : "bg-sleeve text-mist hover:text-ink"
                   )}
                 >
-                  <span className="block text-[13px] font-semibold text-ink">{opt.label}</span>
-                  <span className="block text-[11px] text-mist">{opt.desc}</span>
+                  {cat.label}
                 </button>
               ))}
             </div>
+
+            <div className="mt-5 space-y-4">
+              {selectedCat.subs.map((sub) => {
+                const w = selectedShares[sub.key] ?? 0;
+                return (
+                  <div key={sub.key} className="grid grid-cols-[140px_1fr_44px] items-center gap-4">
+                    <label htmlFor={`w-${sub.key}`} className="truncate text-[13px] font-medium text-ink">
+                      {sub.label}
+                    </label>
+                    <input
+                      id={`w-${sub.key}`}
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={w}
+                      disabled={!isAdmin}
+                      onChange={(e) => setShare(subGroup(selectedCat.key), sub.key, Number(e.target.value))}
+                      className="w-full disabled:opacity-40"
+                    />
+                    <span className="tnum text-right text-[13px] font-semibold text-ink">
+                      {w}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </Panel>
+        </section>
+
+        {/* Section 2: Popularity & group pull */}
+        <section className="grid gap-6 py-8 lg:grid-cols-[280px_1fr] lg:gap-12">
+          <div>
+            <h2 className="font-display text-[15px] font-semibold text-ink">Popularity &amp; group pull</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-mist">
+              Set how much popularity nudges individual OVR and how members weight group Stage &amp; Visual scores.
+            </p>
           </div>
-        </Panel>
-      </div>
+          <Panel className="divide-y divide-line">
+            {/* Popularity drift */}
+            <div className="pb-6">
+              <div className="flex items-baseline justify-between gap-4">
+                <label htmlFor="drift" className="text-[14px] font-semibold text-ink">
+                  Popularity adjustment
+                </label>
+                <span className="tnum text-[13px] font-semibold text-punch">
+                  {driftDraft.driftMax <= 0 ? "Off" : `±${driftDraft.driftMax.toFixed(1)} pts`}
+                </span>
+              </div>
+              <input
+                id="drift"
+                type="range"
+                min={0}
+                max={4}
+                step={0.5}
+                value={driftDraft.driftMax}
+                disabled={!isAdmin}
+                onChange={(e) => updateDrift({ driftMax: Number(e.target.value) })}
+                className="mt-2.5 w-full disabled:opacity-40"
+              />
 
-      {/* Category weights — 5-channel console row on desktop (zero orphan cards) */}
-      <div className="mt-10 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="font-display text-lg font-bold">Category weights</h2>
-          <p className="mt-0.5 text-[13px] text-mist">
-            Each category totals 100% and blends 80% weighted average with 20% of the idol&apos;s highest sub-attribute.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {CATEGORIES.map((cat) => {
-          const shares = sharesOf(subGroup(cat.key));
-          return (
-            <Panel key={cat.key} className="flex flex-col p-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="font-display text-[14px] font-bold text-ink">{cat.label}</h3>
-                <span className="tnum text-[11px] font-semibold text-mist">100%</span>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[13px] text-mist">Neutral point</span>
+                <div className="inline-flex rounded-lg border border-line bg-sleeve p-0.5">
+                  <button
+                    type="button"
+                    disabled={!isAdmin || driftDraft.driftMax <= 0}
+                    onClick={() => updateDrift({ driftNeutral: driftDraft.driftNeutral ?? 85 })}
+                    className={cn(
+                      "rounded-md px-3 py-1 text-[12px] font-semibold transition-colors disabled:opacity-40",
+                      driftDraft.driftNeutral !== null
+                        ? "bg-paper text-ink shadow-xs"
+                        : "text-mist hover:text-ink"
+                    )}
+                  >
+                    Fixed ({driftDraft.driftNeutral ?? 85})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isAdmin || driftDraft.driftMax <= 0}
+                    onClick={() => updateDrift({ driftNeutral: null })}
+                    className={cn(
+                      "rounded-md px-3 py-1 text-[12px] font-semibold transition-colors disabled:opacity-40",
+                      driftDraft.driftNeutral === null
+                        ? "bg-paper text-ink shadow-xs"
+                        : "text-mist hover:text-ink"
+                    )}
+                  >
+                    Catalog median ({popularityContext.median.toFixed(1)})
+                  </button>
+                </div>
               </div>
 
-              {/* Live 4-segment proportional mix bar */}
-              <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-sleeve">
-                {cat.subs.map((sub, i) => (
-                  <div
-                    key={sub.key}
-                    className={SUB_BAR_TONES[i % SUB_BAR_TONES.length]}
-                    style={{ width: `${shares[sub.key] ?? 0}%` }}
+              {driftDraft.driftNeutral !== null && (
+                <div className="mt-3 grid grid-cols-[140px_1fr_44px] items-center gap-4">
+                  <label htmlFor="driftNeutral" className="text-[13px] text-mist">
+                    Fixed anchor
+                  </label>
+                  <input
+                    id="driftNeutral"
+                    type="range"
+                    min={50}
+                    max={95}
+                    step={1}
+                    aria-label="Fixed neutral popularity"
+                    value={driftDraft.driftNeutral}
+                    disabled={!isAdmin || driftDraft.driftMax <= 0}
+                    onChange={(e) => updateDrift({ driftNeutral: Number(e.target.value) })}
+                    className="w-full disabled:opacity-40"
                   />
+                  <span className="tnum text-right text-[13px] font-semibold text-ink">
+                    {driftDraft.driftNeutral}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Group Stage & Visual weighting */}
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
+              <div>
+                <p className="text-[14px] font-semibold text-ink">Group Stage &amp; Visual weighting</p>
+                <p className="mt-0.5 text-[12px] text-mist">
+                  Vocal, Rap, and Dance always weigh every member equally.
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg border border-line bg-sleeve p-0.5">
+                {(
+                  [
+                    { id: "popularity", label: "By popularity" },
+                    { id: "equal", label: "Equal pull" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={!isAdmin}
+                    onClick={() => {
+                      if (!guard()) return;
+                      void setConfig({ ...config, groupWeightMode: opt.id }).then(
+                        (msg) => msg && setSaveError(msg)
+                      );
+                    }}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-40",
+                      config.groupWeightMode === opt.id
+                        ? "bg-paper text-ink shadow-xs"
+                        : "text-mist hover:text-ink"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
                 ))}
               </div>
-
-              <div className="mt-4 space-y-3">
-                {cat.subs.map((sub, i) => {
-                  const w = shares[sub.key] ?? 0;
-                  return (
-                    <div key={sub.key}>
-                      <div className="flex items-center justify-between gap-2 text-[12px]">
-                        <label
-                          htmlFor={`w-${sub.key}`}
-                          className="flex min-w-0 items-center gap-1.5 truncate text-mist"
-                        >
-                          <span
-                            className={cn(
-                              "h-1.5 w-1.5 shrink-0 rounded-full",
-                              SUB_BAR_TONES[i % SUB_BAR_TONES.length]
-                            )}
-                          />
-                          <span className="truncate">{sub.label}</span>
-                        </label>
-                        <span className="tnum shrink-0 font-bold text-ink">{w}%</span>
-                      </div>
-                      <input
-                        id={`w-${sub.key}`}
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={w}
-                        disabled={!isAdmin}
-                        onChange={(e) => setShare(subGroup(cat.key), sub.key, Number(e.target.value))}
-                        className="mt-1 w-full disabled:opacity-40"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </Panel>
-          );
-        })}
-      </div>
-
-      {/* Custom profile fields — compact full-width bar */}
-      <Panel
-        className="mt-8"
-        title="Custom profile fields"
-        aside={
-          <span className="tnum text-[12px] text-mist">
-            {fieldDefs.length} {fieldDefs.length === 1 ? "field" : "fields"}
-          </span>
-        }
-      >
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            {fieldDefs.length === 0 ? (
-              <p className="text-[13px] text-mist">
-                No custom fields yet. Fields added here appear on every idol&apos;s Profile panel.
-              </p>
-            ) : (
-              fieldDefs.map((f) => (
-                <span
-                  key={f.id}
-                  className="inline-flex items-center gap-2 rounded-lg border border-line bg-sleeve/60 px-3 py-1.5 text-[13px] font-medium text-ink"
-                >
-                  {f.label}
-                  {isAdmin && (
-                    <button
-                      onClick={() => void deleteFieldDef(f.id).then((m) => m && setSaveError(m))}
-                      aria-label={`Remove ${f.label}`}
-                      className="text-mist hover:text-punch"
-                    >
-                      ×
-                    </button>
-                  )}
-                </span>
-              ))
-            )}
-          </div>
-          {isAdmin && (
-            <div className="flex shrink-0 gap-2 md:w-80">
-              <input
-                value={newField}
-                onChange={(e) => setNewField(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && void handleAddField()}
-                placeholder="e.g. MBTI, Height, Nationality…"
-                aria-label="New custom field label"
-                className="flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-[13px] placeholder:text-mist/60 focus:border-ink/40"
-              />
-              <button
-                onClick={() => void handleAddField()}
-                className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:bg-ink/90"
-              >
-                Add
-              </button>
             </div>
-          )}
-        </div>
-      </Panel>
+          </Panel>
+        </section>
+
+        {/* Section 3: Custom profile fields */}
+        <section className="grid gap-6 py-8 lg:grid-cols-[280px_1fr] lg:gap-12">
+          <div>
+            <h2 className="font-display text-[15px] font-semibold text-ink">Custom profile fields</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-mist">
+              Extra fields added here appear on every idol&apos;s Profile panel and edit sheet.
+            </p>
+          </div>
+          <Panel>
+            {fieldDefs.length === 0 ? (
+              <p className="text-[13px] text-mist">No custom fields yet.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {fieldDefs.map((f) => (
+                  <li key={f.id} className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-[14px]">
+                    <span className="font-medium text-ink">{f.label}</span>
+                    {isAdmin && (
+                      <button
+                        onClick={() => void deleteFieldDef(f.id).then((m) => m && setSaveError(m))}
+                        className="text-[12px] font-medium text-mist hover:text-punch"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {isAdmin && (
+              <div className="mt-4 flex gap-2 border-t border-line pt-4">
+                <input
+                  value={newField}
+                  onChange={(e) => setNewField(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void handleAddField()}
+                  placeholder="e.g. MBTI, Height, Nationality…"
+                  aria-label="New custom field label"
+                  className="flex-1 rounded-lg border border-line bg-paper px-3 py-2 text-[13px] placeholder:text-mist/60 focus:border-ink/40"
+                />
+                <button
+                  onClick={() => void handleAddField()}
+                  className="rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:bg-ink/90"
+                >
+                  Add field
+                </button>
+              </div>
+            )}
+          </Panel>
+        </section>
+
+        {/* Section 4: Quiet read-only formula reference */}
+        <section className="grid gap-6 py-8 lg:grid-cols-[280px_1fr] lg:gap-12">
+          <div>
+            <h2 className="font-display text-[15px] font-semibold text-ink">How OVR works</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-mist">
+              Read-only reference for the overall formula and Main / Lead role thresholds.
+            </p>
+          </div>
+          <Panel>
+            <div className="grid gap-8 sm:grid-cols-2">
+              <div>
+                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-mist">
+                  Overall rating weights
+                </p>
+                <dl className="space-y-2 text-[13px]">
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-mist">Top skill (strongest of 5)</dt>
+                    <dd className="tnum font-semibold text-ink">35%</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-mist">Best core skill (Vocal / Rap / Dance)</dt>
+                    <dd className="tnum font-semibold text-ink">30%</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-mist">Stage &amp; Visual</dt>
+                    <dd className="tnum font-semibold text-ink">20%</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-mist">Live reliability (Stability &amp; Precision)</dt>
+                    <dd className="tnum font-semibold text-ink">15%</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-t border-line pt-2">
+                    <dt className="text-mist">Multi-role bonus (extra skills &gt;87)</dt>
+                    <dd className="tnum font-semibold text-ink">+0 to +2.5</dd>
+                  </div>
+                </dl>
+              </div>
+              <div>
+                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-mist">
+                  Role thresholds (Main / Lead)
+                </p>
+                <dl className="space-y-2 text-[13px]">
+                  {(["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).map((d) => (
+                    <div key={d} className="flex justify-between gap-4">
+                      <dt className="capitalize text-mist">{d}</dt>
+                      <dd className="tnum font-semibold text-ink">
+                        {DOMAIN_ROLE_GATES[d].main} / {DOMAIN_ROLE_GATES[d].lead}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </Panel>
+        </section>
+      </div>
     </div>
   );
 }
