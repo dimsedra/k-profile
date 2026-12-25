@@ -85,7 +85,7 @@ Setiap domain memiliki **dua gaya kontras nyata di industri K-Pop**. Berdasarkan
 | **Dance** | **Choreo Dynamo** | Penari eksplosif penguasa *dance break* (*Daniela, Yeji, Kyujin*) | `dance.power` 35% · `dance.precision` 30% · `dance.musicality` 20% · `stage.energy` 15% |
 | **Dance** | **Groove Stylist** | Penari luwes ber-groove & garis tubuh memikat (*Kazuha, Chaeryeong, Natty*) | `dance.musicality` 35% · `dance.flexibility` 30% · `dance.precision` 25% · `visual.silhouette` 10% |
 | **Stage** | **Fancam Centerpiece** | Magnet kamera, ekspresi wajah tajam, & fokus formasi (*Chaewon, Yeji, Asa*) | `stage.charisma` 35% · `stage.expression` 35% · `visual.camera` 20% · `stage.energy` 10% |
-| **Stage** | **Crowd Commander** | Jenderal konser & festival penggerak energi penonton (*An Yujin*) | `stage.engagement` 35% · `stage.energy` 30% · `stage.charisma` 20% · `vocal.stability` 15% |
+| **Stage** | **Crowd Commander** | Jenderal konser & festival penggerak energi penonton (*An Yujin*) | `stage.engagement` 35% · `stage.energy` 35% · `stage.charisma` 20% · `vocal.stability` 10% |
 | **Visual** | **Visual Muse** | Visual klasik dengan harmoni wajah & siluet ikonik (*Wonyoung, Karina, Sullyoon, Xiaoting, Yuna*) | `visual.harmony` 40% · `visual.silhouette` 30% · `visual.camera` 20% · `stage.charisma` 10% |
 | **Visual** | **Concept Chameleon** | Bunglon konsep & *editorial styling* (*Ian, Winter, Jeemin*) | `visual.styling` 45% · `visual.camera` 30% · `visual.silhouette` 15% · `stage.expression` 10% |
 
@@ -134,7 +134,9 @@ Mengakomodasi skala nyata masing-masing domain di katalog K-Profile, gerbang kea
 
 ### B. *Earned Build Archetypes* & Kasta Mitos **`Hexagonal Ace`**
 Menggantikan `(max + min) / 2` dengan himpunan domain aktif `A = {d | round(F_d) >= MainGate[d]}` yang **100% monoton** (melatih kelemahan tidak pernah menghapus keahlian lain):
-- **0 Domain Aktif:** **`Emerging [Gaya Tertinggi]`** (jujur bagi trainee/rookie yang belum menembus gerbang `Main`).
+- **0 Domain Aktif (Belum Tembus Gerbang `Main`):**
+  - Jika skor domain tertinggi `>= 82` (member grup mapan / veteran di kasta *Lead*): **`Core [Gaya Tertinggi]`** (misal *Core Vocal Powerhouse*, *Core Visual Muse*) — akurat dan menghormati member solid tanpa terkesan menyebut senior sebagai rookie.
+  - Jika skor domain tertinggi `< 82` (trainee / rookie yang masih berkembang): **`Prospect · [Gaya Tertinggi]`**.
 - **1 Domain Aktif:** Langsung menggunakan **10 Gelar Spesialis** dari Pilar 1 (*Vocal Powerhouse*, *Sonic Siren*, *Flow Architect*, *Stage Igniter*, *Choreo Dynamo*, *Groove Stylist*, *Fancam Centerpiece*, *Crowd Commander*, *Visual Muse*, *Concept Chameleon*).
 - **2–4 Domain Aktif:** Menggunakan **25 gelar persona majemuk** (*Showstopper*, *Headliner*, *Protagonist*, *Trailblazer*, *Stage Vanguard*, dll.) dengan satu baris identitas terpadu: **`[Archetype] · [Top Signature Style]`**.
 - **5 Domain Aktif:**
@@ -197,6 +199,16 @@ Seluruh angka di bawah ini dihitung langsung dari data 20 sub-atribut asli yang 
 | **KATSEYE** (`n=5`) | **86** | 89 | 78 | 88 | 89 | 85 | Skor *Dance* tertinggi (`88`) berkat *Spearhead* Daniela + kekompakan tim. |
 | **IVE** (`n=6`) | **86** | 87 | 83 | 83 | 90 | 90 | Identitas *Stage & Visual* terkuat (`90 / 90`) + vokal Liz/Yujin (`82→87`). |
 | **NMIXX** (`n=6`) | **86** | 92 | 82 | 83 | 87 | 86 | Terbaca jujur sebagai puncak vokal grup (`VOC 87→92`). |
+
+### D. Bukti Uji Stres Matematis (10.000 Iterasi Acak & Kasus Ekstrem)
+- **Monotonisitas Ketat (10.000 percobaan mutasi acak):** `0` pelanggaran OVR (`after.raw < before.raw`) dan `0` pelanggaran Archetype (menaikkan sub-atribut tidak pernah menghapus domain aktif).
+- **Kasus Batas Ekstrem (`drift = 0`):**
+  - *All-50 Raw Trainee* → **`50` (Rookie)** · *All-70 Debut Rookie* → **`70` (Rookie)** · *All-80 Flat Utility* → **`80` (Core)** (titik tetap identitas eksak).
+  - *Visual 99 / Lainnya 50 (Model IG tanpa skill idol)* → **`72` (Rookie)**.
+  - *Vocal 99 / Lainnya 50 (Penyanyi studio tanpa panggung/tari)* → **`83` (Core)**.
+  - *Main Vocalist Elit 94 + Stage/Visual 84 + Dance 78 + Rap 50* → **`90` (Holo)**.
+  - *Superstar Center Visual/Stage 95 + Craft 82 + Rap 60* → **`90` (Holo)**.
+  - *Hexagonal Ace (92 Craft/Stage/Visual + 85 Rap)* → **`93` (Holo · `Hexagonal Ace`)**.
 
 ---
 
