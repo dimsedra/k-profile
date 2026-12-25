@@ -263,7 +263,7 @@ export function IdolDetail({ id }: { id: number }) {
                       <span className="font-semibold text-ink">{breakdown.liveFloor.toFixed(2)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-mist">Multi-role bonus (&gt;87)</span>
+                      <span className="text-mist">Multi-role bonus</span>
                       <span className={cn("font-semibold", breakdown.flexBonus > 0 ? "text-emerald-600" : "text-mist")}>
                         +{breakdown.flexBonus.toFixed(2)}
                       </span>

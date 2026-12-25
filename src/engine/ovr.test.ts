@@ -163,7 +163,7 @@ describe("RFC-001: Zero-Offset A&R OVR & Boundary Stress Tests", () => {
 
     const pure = computeOvr(idol, { ...DEFAULT_CONFIG, driftMax: 0 }, ctxLow);
     assert.equal(pure.drift, 0);
-    assert.equal(ovrOf(idol, { ...DEFAULT_CONFIG, driftMax: 0 }), 85);
+    assert.equal(ovrOf(idol, { ...DEFAULT_CONFIG, driftMax: 0 }), Math.round(pure.scoutGrade));
   });
 
   test("fails fast on invalid EngineConfig drift values", () => {
@@ -202,7 +202,7 @@ describe("RFC-001: Earned Build Archetypes, Natural Roles & Scouting Signals", (
     assert.equal(sonicSiren.archetype.tier, "specialist");
     assert.equal(sonicSiren.archetype.title, "Tone Vocalist");
 
-    // 5/5 domains active below OVR 90 -> Five-Tool All-Rounder
+    // 5/5 domains active below OVR 90 -> Five-Tool All-Rounder (low pop keeps OVR < 90)
     const fiveTool = computeOvr(
       makeIdol(
         makeCatAttrs({
@@ -212,12 +212,24 @@ describe("RFC-001: Earned Build Archetypes, Natural Roles & Scouting Signals", (
           stage: DOMAIN_MAIN_GATES.stage,
           visual: DOMAIN_MAIN_GATES.visual,
         }),
-        { popularity: 75 }
+        { popularity: 70 }
       ),
       DEFAULT_CONFIG
     );
     assert.equal(fiveTool.archetype.tier, "fiveTool");
     assert.equal(fiveTool.archetype.title, "Five-Tool All-Rounder");
+
+    // 5-tool all-rounder receives meaningful multi-role bonus over 2-skill specialist
+    const specialist = computeOvr(
+      makeIdol(makeCatAttrs({ vocal: 90, visual: 89, stage: 84, dance: 76, rap: 72 })),
+      DEFAULT_CONFIG
+    );
+    const allRounder = computeOvr(
+      makeIdol(makeCatAttrs({ vocal: 90, visual: 89, stage: 86, dance: 86, rap: 84 })),
+      DEFAULT_CONFIG
+    );
+    assert.ok(allRounder.flexBonus - specialist.flexBonus >= 1.2);
+    assert.ok(allRounder.ovr > specialist.ovr);
 
     // 5/5 domains active at OVR >= 90 -> Hexagonal Ace
     const hexAce = computeOvr(

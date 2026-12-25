@@ -223,8 +223,17 @@ export const DOMAIN_MAIN_GATES: Record<CategoryKey, number> = {
 };
 
 export const PILLAR_PEAK_EMPHASIS = 0.2;
-export const FLEX_THRESHOLD = 87;
-export const FLEX_COEFS = [0.08, 0.06, 0.04, 0.02] as const;
+/**
+ * Progressive multi-role depth slots for 2nd..5th strongest domains:
+ * Keeps 2nd skill strict (>87) so 1–2 skill specialists don't inflate,
+ * while rewarding true 4-tool & 5-tool all-rounder depth (F4 > 82, F5 > 80).
+ */
+export const FLEX_SLOTS = [
+  { threshold: 87, coef: 0.08 },
+  { threshold: 85, coef: 0.08 },
+  { threshold: 82, coef: 0.20 },
+  { threshold: 80, coef: 0.25 },
+] as const;
 export const FLEX_CAP = 2.5;
 export const CORE_STYLE_MIN = 82;
 
@@ -630,7 +639,8 @@ export function computeOvr(
 
   let rawFlex = 0;
   for (let i = 1; i < domainFits.length; i++) {
-    rawFlex += FLEX_COEFS[i - 1] * Math.max(0, domainFits[i].score - FLEX_THRESHOLD);
+    const slot = FLEX_SLOTS[i - 1];
+    rawFlex += slot.coef * Math.max(0, domainFits[i].score - slot.threshold);
   }
   const flexBonus = Math.min(FLEX_CAP, rawFlex);
   const scoutGrade = coreBase + flexBonus;
