@@ -149,7 +149,7 @@ export function IdolDetail({ id }: { id: number }) {
 
         {/* Right pane — the numbers */}
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <h1 className="font-display text-[29px] font-extrabold leading-none sm:text-5xl">
                 {idol.stageName}
@@ -158,7 +158,7 @@ export function IdolDetail({ id }: { id: number }) {
                 {subText}
               </p>
             </div>
-            <div className="relative flex shrink-0 items-center gap-3" ref={breakdownRef}>
+            <div className="flex shrink-0 items-center gap-3 sm:relative" ref={breakdownRef}>
               <button
                 onClick={() => navigate(`/compare/${idol.id}/`)}
                 className="rounded-lg border border-line bg-paper px-3.5 py-2 text-[13px] font-semibold text-mist transition-colors hover:border-ink/30 hover:text-ink"
@@ -190,7 +190,7 @@ export function IdolDetail({ id }: { id: number }) {
                   id="ovr-breakdown-popover"
                   role="region"
                   aria-label="Rating breakdown"
-                  className="absolute right-0 top-[calc(100%+10px)] z-30 w-[min(340px,calc(100vw-2rem))] rounded-xl border border-line bg-paper p-3.5 shadow-lg"
+                  className="absolute left-0 right-0 top-[calc(100%+10px)] z-30 rounded-xl border border-line bg-paper p-3.5 shadow-lg sm:left-auto sm:w-[340px]"
                 >
                   <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-line pb-2.5">
                     <span className="font-display text-[13px] font-bold text-ink">
