@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { CATEGORIES, computeOvr, roleLabel } from "../engine/ovr";
 import { OvrBadge, Panel, PentagonChart, PhotoCard, StatBar, statTone } from "../components/ui";
@@ -9,6 +9,26 @@ export function IdolDetail({ id }: { id: number }) {
   const { idols, groups, config, deleteIdol, isAdmin, ready } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [removeError, setRemoveError] = useState("");
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const breakdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!breakdownOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (breakdownRef.current && !breakdownRef.current.contains(e.target as Node)) {
+        setBreakdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBreakdownOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [breakdownOpen]);
 
   const idol = idols.find((i) => i.id === id);
   const breakdown = useMemo(
@@ -138,14 +158,112 @@ export function IdolDetail({ id }: { id: number }) {
                 {subText}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="relative flex shrink-0 items-center gap-3" ref={breakdownRef}>
               <button
                 onClick={() => navigate(`/compare/${idol.id}/`)}
                 className="rounded-lg border border-line bg-paper px-3.5 py-2 text-[13px] font-semibold text-mist transition-colors hover:border-ink/30 hover:text-ink"
               >
                 Compare
               </button>
-              <OvrBadge ovr={breakdown.ovr} size="lg" className="shadow-sm" />
+              <button
+                type="button"
+                onClick={() => setBreakdownOpen((open) => !open)}
+                aria-expanded={breakdownOpen}
+                aria-controls="ovr-breakdown-popover"
+                aria-label={`Overall rating ${breakdown.ovr}. Click to toggle rating breakdown`}
+                className={cn(
+                  "group relative cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-holo focus-visible:ring-offset-2",
+                  breakdownOpen && "ring-2 ring-holo ring-offset-2"
+                )}
+              >
+                <OvrBadge ovr={breakdown.ovr} size="lg" className="shadow-sm transition-transform group-hover:scale-[1.03]" />
+                <span
+                  aria-hidden
+                  className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-line bg-paper text-[10px] font-bold leading-none text-ink shadow-sm"
+                >
+                  {breakdownOpen ? "×" : "?"}
+                </span>
+              </button>
+
+              {breakdownOpen && (
+                <div
+                  id="ovr-breakdown-popover"
+                  role="region"
+                  aria-label="Rating breakdown"
+                  className="absolute right-0 top-[calc(100%+10px)] z-30 w-[min(340px,calc(100vw-2rem))] rounded-xl border border-line bg-paper p-3.5 shadow-lg"
+                >
+                  <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-line pb-2.5">
+                    <span className="font-display text-[13px] font-bold text-ink">
+                      Rating breakdown
+                    </span>
+                    <span className="tnum text-[11px] text-mist">
+                      {breakdown.rawOvr.toFixed(2)} → {breakdown.ovr}
+                    </span>
+                  </div>
+
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-mist">
+                    Qualified roles (decay {config.roleDecay.toFixed(2)})
+                  </p>
+                  <div className="space-y-2">
+                    {breakdown.roleScores.map((r, i) => (
+                      <div
+                        key={r.roleId}
+                        className="grid grid-cols-[minmax(88px,auto)_1fr_42px_36px] items-center gap-2 text-[12px] tnum"
+                      >
+                        <span className="truncate font-semibold text-ink">
+                          {roleLabel(r.roleId)}
+                        </span>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-sleeve">
+                          <div
+                            className={cn(
+                              "h-full rounded-full",
+                              i === 0 ? "bg-holo" : i === 1 ? "bg-holo/75" : "bg-holo/50"
+                            )}
+                            style={{ width: `${Math.max(4, Math.round(r.weight * 100))}%` }}
+                          />
+                        </div>
+                        <span className="text-right text-mist">{r.score.toFixed(2)}</span>
+                        <span className="text-right font-bold text-ink">
+                          {Math.round(r.weight * 100)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2.5 tnum text-[11px] text-mist">
+                    Cutoff (max+min)/2 = {breakdown.threshold.toFixed(2)} · Base craft = {breakdown.base.toFixed(2)}
+                  </p>
+
+                  <div className="my-2.5 h-px bg-line" />
+
+                  <div className="flex items-center justify-between text-[12px] tnum">
+                    <span className="text-mist">Popularity drift ({idol.popularity} pts)</span>
+                    <span
+                      className={cn(
+                        "font-bold",
+                        breakdown.drift > 0
+                          ? "text-emerald-600"
+                          : breakdown.drift < 0
+                            ? "text-punch"
+                            : "text-mist"
+                      )}
+                    >
+                      {breakdown.drift >= 0 ? "+" : ""}
+                      {breakdown.drift.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between rounded-lg bg-sleeve px-2.5 py-2 text-[12px] font-bold text-ink tnum">
+                    <span>
+                      {breakdown.base.toFixed(2)}{" "}
+                      {breakdown.drift >= 0 ? "+" : "−"}{" "}
+                      {Math.abs(breakdown.drift).toFixed(2)}
+                    </span>
+                    <span>
+                      {breakdown.rawOvr.toFixed(2)} → {breakdown.ovr}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
