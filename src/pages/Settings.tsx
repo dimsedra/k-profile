@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
-import { CATEGORIES, DOMAIN_MAIN_GATES, type CategoryKey } from "../engine/ovr";
+import { CATEGORIES, DOMAIN_ROLE_GATES, type CategoryKey } from "../engine/ovr";
 import { Panel } from "../components/ui";
 import { cn } from "../utils/cn";
 
@@ -375,13 +375,13 @@ export function Settings() {
             <li className="flex justify-between border-t border-line pt-2"><span>Lineup Flex Bonus (&gt;87 secondary)</span><span className="tnum font-semibold text-ink">+0 to +2.5</span></li>
           </ul>
         </Panel>
-        <Panel title="Domain Main / Archetype gates">
+        <Panel title="Domain Main / Lead role gates">
           <ul className="space-y-2 text-[13px] text-mist">
             {(["vocal", "rap", "dance", "stage", "visual"] as CategoryKey[]).map((d) => (
               <li key={d} className="flex justify-between">
                 <span className="capitalize">{d}</span>
                 <span className="tnum font-semibold text-ink">
-                  Main ≥ {DOMAIN_MAIN_GATES[d]} · Lead ≥ {DOMAIN_MAIN_GATES[d] - 6}
+                  Main ≥ {DOMAIN_ROLE_GATES[d].main} · Lead ≥ {DOMAIN_ROLE_GATES[d].lead}
                 </span>
               </li>
             ))}

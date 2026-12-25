@@ -78,16 +78,16 @@ Setiap domain memiliki **dua gaya kontras nyata di industri K-Pop**. Berdasarkan
 
 | Domain | Signature Profile | Gambaran Idol Nyata | Resep Sub-Atribut (Total 100%) |
 | :--- | :--- | :--- | :--- |
-| **Vocal** | **Vocal Powerhouse** | Penopang *high-note*, klimaks chorus, & teknik penuh (*Lily, Haewon, Ahyeon*) | `vocal.technique` 35% · `vocal.range` 30% · `vocal.stability` 25% · `stage.energy` 10% |
-| **Vocal** | **Sonic Siren** | *Intro/killing-part fairy* dengan warna suara ikonik (*Winter, Ningning, Rami, Belle, Liz*) | `vocal.tone` 40% · `vocal.stability` 25% · `vocal.technique` 20% · `stage.expression` 15% |
+| **Vocal** | **Vocal Powerhouse** | Penopang *high-note*, klimaks chorus, & teknik penuh (*Lily, Haewon, Ahyeon*) | `vocal.technique` 40% · `vocal.range` 35% · `vocal.stability` 25% |
+| **Vocal** | **Sonic Siren** | *Intro/killing-part fairy* dengan warna suara ikonik (*Winter, Ningning, Rami, Belle, Liz*) | `vocal.tone` 45% · `vocal.stability` 30% · `vocal.technique` 25% |
 | **Rap** | **Flow Architect** | Rapper teknis berkecepatan tinggi & rima padat (*Asa, Keena*) | `rap.speed` 35% · `rap.flow` 35% · `rap.diction` 20% · `rap.delivery` 10% |
-| **Rap** | **Stage Igniter** | Rapper berkarisma dengan *delivery* tajam & pemantik *hype* (*Soyeon, Julie, Ryujin, Rei*) | `rap.delivery` 45% · `rap.flow` 25% · `rap.diction` 15% · `stage.charisma` 15% |
-| **Dance** | **Choreo Dynamo** | Penari eksplosif penguasa *dance break* (*Daniela, Yeji, Kyujin*) | `dance.power` 35% · `dance.precision` 30% · `dance.musicality` 20% · `stage.energy` 15% |
-| **Dance** | **Groove Stylist** | Penari luwes ber-groove & garis tubuh memikat (*Kazuha, Chaeryeong, Natty*) | `dance.musicality` 35% · `dance.flexibility` 30% · `dance.precision` 25% · `visual.silhouette` 10% |
-| **Stage** | **Fancam Centerpiece** | Magnet kamera, ekspresi wajah tajam, & fokus formasi (*Chaewon, Yeji, Asa*) | `stage.charisma` 35% · `stage.expression` 35% · `visual.camera` 20% · `stage.energy` 10% |
-| **Stage** | **Crowd Commander** | Jenderal konser & festival penggerak energi penonton (*An Yujin*) | `stage.engagement` 35% · `stage.energy` 35% · `stage.charisma` 20% · `vocal.stability` 10% |
-| **Visual** | **Visual Muse** | Visual klasik dengan harmoni wajah & siluet ikonik (*Wonyoung, Karina, Sullyoon, Xiaoting, Yuna*) | `visual.harmony` 40% · `visual.silhouette` 30% · `visual.camera` 20% · `stage.charisma` 10% |
-| **Visual** | **Concept Chameleon** | Bunglon konsep & *editorial styling* (*Ian, Winter, Jeemin*) | `visual.styling` 45% · `visual.camera` 30% · `visual.silhouette` 15% · `stage.expression` 10% |
+| **Rap** | **Stage Igniter** | Rapper berkarisma dengan *delivery* tajam & pemantik *hype* (*Soyeon, Julie, Ryujin, Rei*) | `rap.delivery` 50% · `rap.flow` 25% · `rap.diction` 15% · `rap.speed` 10% |
+| **Dance** | **Choreo Dynamo** | Penari eksplosif penguasa *dance break* (*Daniela, Yeji, Kyujin*) | `dance.power` 40% · `dance.precision` 35% · `dance.musicality` 25% |
+| **Dance** | **Groove Stylist** | Penari luwes ber-groove & garis tubuh memikat (*Kazuha, Chaeryeong, Natty*) | `dance.musicality` 40% · `dance.flexibility` 35% · `dance.precision` 25% |
+| **Stage** | **Fancam Centerpiece** | Magnet kamera, ekspresi wajah tajam, & fokus formasi (*Chaewon, Yeji, Asa*) | `stage.charisma` 40% · `stage.expression` 35% · `visual.camera` 15% · `stage.energy` 10% |
+| **Stage** | **Crowd Commander** | Jenderal konser & festival penggerak energi penonton (*An Yujin*) | `stage.engagement` 40% · `stage.energy` 35% · `stage.charisma` 25% |
+| **Visual** | **Visual Muse** | Visual klasik dengan harmoni wajah & siluet ikonik (*Wonyoung, Karina, Sullyoon, Xiaoting, Yuna*) | `visual.harmony` 45% · `visual.silhouette` 35% · `visual.camera` 20% |
+| **Visual** | **Concept Chameleon** | Bunglon konsep & *editorial styling* (*Ian, Winter, Jeemin*) | `visual.styling` 45% · `visual.camera` 30% · `visual.silhouette` 25% |
 
 - **Skor Domain (`F_vocal`..`F_visual`):** Diambil dari skor tertinggi di antara 2 profil pada domain tersebut.
 - **Skor 5 Pilar Tampilan (untuk Grafik Pentagon & Tabel):** Tetap murni per-kategori menggunakan **`80% Rata-Rata Berbobot + 20% Sub-Atribut Tertinggi`** di kategori tersebut agar profil non-datar dihargai tanpa merusak kemurnian grafik radar.
@@ -119,13 +119,15 @@ Menghilangkan *calibration offset* buatan, OVR dibangun dari empat fondasi trans
 ### A. Gerbang Per-Domain (*Main / Lead / Sub*) & *Hybrid Role Chips*
 Mengakomodasi skala nyata masing-masing domain di katalog K-Profile, gerbang keaktifan dan kasta *Natural Scouted Role* ditetapkan per-domain:
 
-| Domain | Gerbang `Main` & Aktif Archetype | Gerbang `Lead` (`Main - 6`) | Gerbang `Sub` (`Main - 10`, Craft Only) |
+| Domain | Gerbang `Main` Role | Gerbang `Lead` Role | Gerbang Aktif Archetype |
 | :--- | :---: | :---: | :---: |
-| **Vocal** | `>= 86` | `80–85` | `76–79` |
-| **Dance** | `>= 86` | `80–85` | `76–79` |
-| **Rap** | `>= 82` | `76–81` | `72–75` |
-| **Stage / Center** | `>= 88` | `82–87` | *(tidak ditampilkan)* |
-| **Visual** | `>= 88` | `82–87` | *(tidak ditampilkan)* |
+| **Vocal** | `>= 88` | `84–87` | `>= 85` |
+| **Dance** | `>= 88` | `84–87` | `>= 85` |
+| **Rap** | `>= 86` | `83–85` | `>= 84` |
+| **Stage / Center** | `>= 90` | `87–89` | `>= 89` |
+| **Visual** | `>= 91` | `88–90` | `>= 89` |
+
+*(Tanpa spam label `Sub` — hanya 1 role fallback tunggal yang ditampilkan jika idol belum menembus satu pun gerbang `Main`/`Lead`, sehingga rata-rata bersih `2,0 role/idol`.)*
 
 - **Tampilan Role (*Hybrid Fallback*) & Pembenahan `Leader`:**
   - *Official Agency Billing* (`idol.roles`) menjadi **opsional** di `#/add` (grup Gen 4/5 tanpa posisi resmi cukup dikosongkan atau hanya menandai **`Leader`**).

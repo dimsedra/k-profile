@@ -137,14 +137,14 @@ export const SIGNATURE_PROFILES: SignatureProfileDef[] = [
     label: "Vocal Powerhouse",
     domain: "vocal",
     description: "Master of vocal technique, wide range, and live stability, anchoring climaxes and choruses.",
-    weights: { "vocal.technique": 35, "vocal.range": 30, "vocal.stability": 25, "stage.energy": 10 },
+    weights: { "vocal.technique": 40, "vocal.range": 35, "vocal.stability": 25 },
   },
   {
     id: "sonicSiren",
     label: "Sonic Siren",
     domain: "vocal",
-    description: "Unmistakable tonal color and expressive phrasing that defines intros and killing parts.",
-    weights: { "vocal.tone": 40, "vocal.stability": 25, "vocal.technique": 20, "stage.expression": 15 },
+    description: "Unmistakable tonal color and live vocal poise that defines intros and killing parts.",
+    weights: { "vocal.tone": 45, "vocal.stability": 30, "vocal.technique": 25 },
   },
   {
     id: "flowArchitect",
@@ -157,60 +157,69 @@ export const SIGNATURE_PROFILES: SignatureProfileDef[] = [
     id: "stageIgniter",
     label: "Stage Igniter",
     domain: "rap",
-    description: "Charismatic verse specialist driving momentum through biting delivery and stage attitude.",
-    weights: { "rap.delivery": 45, "rap.flow": 25, "rap.diction": 15, "stage.charisma": 15 },
+    description: "Charismatic verse specialist driving momentum through biting delivery and rhythmic punch.",
+    weights: { "rap.delivery": 50, "rap.flow": 25, "rap.diction": 15, "rap.speed": 10 },
   },
   {
     id: "choreoDynamo",
     label: "Choreo Dynamo",
     domain: "dance",
     description: "Explosive, hard-hitting dancer spearheading dance breaks with crisp precision and athletic power.",
-    weights: { "dance.power": 35, "dance.precision": 30, "dance.musicality": 20, "stage.energy": 15 },
+    weights: { "dance.power": 40, "dance.precision": 35, "dance.musicality": 25 },
   },
   {
     id: "grooveStylist",
     label: "Groove Stylist",
     domain: "dance",
-    description: "Fluid, musical mover pairing effortless groove, flexibility, and captivating body lines.",
-    weights: { "dance.musicality": 35, "dance.flexibility": 30, "dance.precision": 25, "visual.silhouette": 10 },
+    description: "Fluid, musical mover pairing effortless groove, flexibility, and crisp body control.",
+    weights: { "dance.musicality": 40, "dance.flexibility": 35, "dance.precision": 25 },
   },
   {
     id: "fancamCenterpiece",
     label: "Fancam Centerpiece",
     domain: "stage",
     description: "Natural focal gravity commanding cameras with magnetic charisma and vivid facial acting.",
-    weights: { "stage.charisma": 35, "stage.expression": 35, "visual.camera": 20, "stage.energy": 10 },
+    weights: { "stage.charisma": 40, "stage.expression": 35, "visual.camera": 15, "stage.energy": 10 },
   },
   {
     id: "crowdCommander",
     label: "Crowd Commander",
     domain: "stage",
     description: "Concert and festival general electrifying live audiences with boundless energy and command.",
-    weights: { "stage.engagement": 35, "stage.energy": 35, "stage.charisma": 20, "vocal.stability": 10 },
+    weights: { "stage.engagement": 40, "stage.energy": 35, "stage.charisma": 25 },
   },
   {
     id: "visualMuse",
     label: "Visual Muse",
     domain: "visual",
     description: "Classic aesthetic centerpiece uniting facial harmony, runway silhouette, and camera poise.",
-    weights: { "visual.harmony": 40, "visual.silhouette": 30, "visual.camera": 20, "stage.charisma": 10 },
+    weights: { "visual.harmony": 45, "visual.silhouette": 35, "visual.camera": 20 },
   },
   {
     id: "conceptChameleon",
     label: "Concept Chameleon",
     domain: "visual",
     description: "Editorial shapeshifter digesting every comeback concept, styling direction, and lens mood.",
-    weights: { "visual.styling": 45, "visual.camera": 30, "visual.silhouette": 15, "stage.expression": 10 },
+    weights: { "visual.styling": 45, "visual.camera": 30, "visual.silhouette": 25 },
   },
 ];
 
-/** Domain-calibrated Main/Active thresholds reflecting real K-Pop catalog scales */
+/** Domain-calibrated standout gates for Natural Scouted Roles (Main / Lead) */
+export const DOMAIN_ROLE_GATES: Record<CategoryKey, { main: number; lead: number }> = {
+  vocal: { main: 88, lead: 84 },
+  rap: { main: 86, lead: 83 },
+  dance: { main: 88, lead: 84 },
+  stage: { main: 90, lead: 87 },
+  visual: { main: 91, lead: 88 },
+};
+
+/** Domain-calibrated active gates for Earned Build Archetypes */
 export const DOMAIN_MAIN_GATES: Record<CategoryKey, number> = {
-  vocal: 86,
-  rap: 82,
-  dance: 86,
-  stage: 88,
-  visual: 88,
+  vocal: 85,
+  rap: 84,
+  dance: 85,
+  stage: 89,
+  visual: 89,
 };
 
 export const PILLAR_PEAK_EMPHASIS = 0.2;
@@ -453,21 +462,18 @@ export interface ScoutingSignal {
   detail: string;
 }
 
-const NATURAL_ROLE_LABELS: Record<CategoryKey, Record<SquadTier, string | null>> = {
+const NATURAL_ROLE_LABELS: Record<CategoryKey, Record<SquadTier, string>> = {
   vocal: { main: "Main Vocal", lead: "Lead Vocal", sub: "Sub Vocal" },
   rap: { main: "Main Rapper", lead: "Lead Rapper", sub: "Sub Rapper" },
   dance: { main: "Main Dancer", lead: "Lead Dancer", sub: "Sub Dancer" },
-  stage: { main: "Main Center", lead: "Center Line", sub: null },
-  visual: { main: "Main Visual", lead: "Visual Line", sub: null },
+  stage: { main: "Main Center", lead: "Center Line", sub: "Stage Support" },
+  visual: { main: "Main Visual", lead: "Visual Line", sub: "Visual Support" },
 };
 
 function domainSquadTier(domain: CategoryKey, roundedScore: number): SquadTier | null {
-  const main = DOMAIN_MAIN_GATES[domain];
+  const { main, lead } = DOMAIN_ROLE_GATES[domain];
   if (roundedScore >= main) return "main";
-  if (roundedScore >= main - 6) return "lead";
-  if ((domain === "vocal" || domain === "rap" || domain === "dance") && roundedScore >= main - 10) {
-    return "sub";
-  }
+  if (roundedScore >= lead) return "lead";
   return null;
 }
 
@@ -587,19 +593,27 @@ export function computeOvr(
     score: topFit.score,
   };
 
-  // Natural Scouted Roles (Main / Lead / Sub)
+  // Natural Scouted Roles: standout Main / Lead only (no Sub spam; 1 clean fallback if 0 standout)
   const naturalRoles: NaturalRole[] = [];
   for (const fit of domainFits) {
     if (!fit.tier) continue;
-    const label = NATURAL_ROLE_LABELS[fit.domain][fit.tier];
-    if (!label) continue;
     naturalRoles.push({
       domain: fit.domain,
       tier: fit.tier,
-      label,
+      label: NATURAL_ROLE_LABELS[fit.domain][fit.tier],
       score: fit.score,
       profileId: fit.profileId,
       profileLabel: fit.profileLabel,
+    });
+  }
+  if (naturalRoles.length === 0) {
+    naturalRoles.push({
+      domain: topFit.domain,
+      tier: "sub",
+      label: NATURAL_ROLE_LABELS[topFit.domain].sub,
+      score: topFit.score,
+      profileId: topFit.profileId,
+      profileLabel: topFit.profileLabel,
     });
   }
 

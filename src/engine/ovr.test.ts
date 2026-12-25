@@ -98,7 +98,7 @@ describe("RFC-001: Zero-Offset A&R OVR & Boundary Stress Tests", () => {
     }
   });
 
-  test("realistic boundaries: IG model (Visual 99/50) -> Rookie 72; Studio singer (Vocal 99/50) -> Core 83", () => {
+  test("realistic boundaries: IG model (Visual 99/50) -> Rookie 72; Studio singer (Vocal 99/50) -> Prism 86", () => {
     const igModel = computeOvr(
       makeIdol(makeCatAttrs({ visual: 99 }, 50), { popularity: 85 }),
       DEFAULT_CONFIG
@@ -110,11 +110,11 @@ describe("RFC-001: Zero-Offset A&R OVR & Boundary Stress Tests", () => {
       makeIdol(makeCatAttrs({ vocal: 99 }, 50), { popularity: 85 }),
       DEFAULT_CONFIG
     );
-    assert.equal(studioSinger.ovr, 83);
-    assert.equal(tierOf(studioSinger.ovr), "core");
+    assert.equal(studioSinger.ovr, 86);
+    assert.equal(tierOf(studioSinger.ovr), "prism");
   });
 
-  test("elite Main Vocalist without rap is rewarded (Holo 90), not dragged down below flat 80", () => {
+  test("elite Main Vocalist without rap is rewarded (Holo 91), not dragged down below flat 80", () => {
     const vocalCarry = computeOvr(
       makeIdol(makeCatAttrs({ vocal: 94, stage: 84, visual: 84, dance: 78, rap: 50 }), { popularity: 85 }),
       DEFAULT_CONFIG
@@ -123,7 +123,7 @@ describe("RFC-001: Zero-Offset A&R OVR & Boundary Stress Tests", () => {
       makeIdol(makeUniformAttrs(80), { popularity: 85 }),
       DEFAULT_CONFIG
     );
-    assert.equal(vocalCarry.ovr, 90);
+    assert.equal(vocalCarry.ovr, 91);
     assert.ok(vocalCarry.ovr > flat80.ovr);
   });
 
@@ -243,6 +243,15 @@ describe("RFC-001: Earned Build Archetypes, Natural Roles & Scouting Signals", (
     const dispOff = displayRolesForIdol(leaderPlusOfficial, b);
     assert.equal(dispOff.source, "official");
     assert.equal(dispOff.primaryLabel, "Main Vocalist");
+  });
+
+  test("charismatic non-rapper (Stage 95, Rap 78) never receives a Rapper natural role", () => {
+    const idol = makeIdol(
+      makeCatAttrs({ vocal: 90, stage: 95, visual: 92, dance: 86, rap: 78 }),
+      { popularity: 90 }
+    );
+    const b = computeOvr(idol, DEFAULT_CONFIG);
+    assert.equal(b.naturalRoles.some((r) => r.domain === "rap"), false);
   });
 
   test("surfaces Hidden Gem, Live Ironclad, and Underutilized Talent signals accurately", () => {

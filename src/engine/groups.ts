@@ -1,4 +1,4 @@
-import { DOMAIN_MAIN_GATES, type CategoryKey } from "./ovr.ts";
+import { DOMAIN_ROLE_GATES, type CategoryKey } from "./ovr.ts";
 
 /* ------------------------------------------------------------------ */
 /* Group Division-of-Labor Synergy & Coherent Group OVR (RFC-001)      */
@@ -129,11 +129,11 @@ export function computeGroupStats(
       (a, b) => b.domains[domain] - a.domains[domain] || b.ovr - a.ovr
     )[0];
     const score = best.domains[domain];
-    const gate = DOMAIN_MAIN_GATES[domain];
+    const { main, lead } = DOMAIN_ROLE_GATES[domain];
     const tier: GroupCoverageSlot["tier"] =
-      Math.round(score) >= gate
+      Math.round(score) >= main
         ? "main"
-        : Math.round(score) >= gate - 6
+        : Math.round(score) >= lead
           ? "lead"
           : "gap";
     return {
