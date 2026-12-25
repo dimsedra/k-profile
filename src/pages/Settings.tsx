@@ -405,7 +405,7 @@ export function Settings() {
                     <span className="font-display text-[17px] font-bold">{cat.label}</span>
                     <span className="font-display tnum text-lg font-bold text-mist">100%</span>
                   </div>
-                  <div className="space-y-3">
+                  <div className="space-y-1.5">
                     {cat.subs.map((sub) => {
                       const w = shares[sub.key] ?? 0;
                       return (
@@ -424,7 +424,7 @@ export function Settings() {
                             value={w}
                             disabled={!isAdmin}
                             onChange={(e) => setShare(subGroup(cat.key), sub.key, Number(e.target.value))}
-                            className="mt-1 w-full disabled:opacity-40"
+                            className="mt-0.5 block h-4 w-full disabled:opacity-40"
                           />
                         </div>
                       );
@@ -442,7 +442,7 @@ export function Settings() {
                   {driftDraft.driftMax <= 0 ? "Off" : `±${driftDraft.driftMax.toFixed(1)}`}
                 </span>
               </div>
-              <div className="space-y-3.5">
+              <div className="space-y-2.5">
                 <div>
                   <div className="flex items-baseline justify-between gap-3">
                     <label htmlFor="drift" className="text-[13px] text-mist">
@@ -461,7 +461,7 @@ export function Settings() {
                     value={driftDraft.driftMax}
                     disabled={!isAdmin}
                     onChange={(e) => updateDrift({ driftMax: Number(e.target.value) })}
-                    className="mt-1 w-full disabled:opacity-40"
+                    className="mt-0.5 block h-4 w-full disabled:opacity-40"
                   />
                 </div>
 
@@ -517,7 +517,7 @@ export function Settings() {
                       value={driftDraft.driftNeutral}
                       disabled={!isAdmin || driftDraft.driftMax <= 0}
                       onChange={(e) => updateDrift({ driftNeutral: Number(e.target.value) })}
-                      className="mt-1 w-full disabled:opacity-40"
+                      className="mt-0.5 block h-4 w-full disabled:opacity-40"
                     />
                   </div>
                 ) : (
