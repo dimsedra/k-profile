@@ -1,6 +1,6 @@
 ---
 title: "RFC-001: Unified A&R Scouting System — OVR, Natural Roles, Earned Archetypes & Lineup Synergy"
-status: Draft
+status: Accepted
 date: 2026-12-26
 ---
 
